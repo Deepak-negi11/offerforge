@@ -1,3 +1,4 @@
+import { record } from '../lib/progress'
 import Editor from '@monaco-editor/react'
 import { ArrowCounterClockwiseIcon, CheckCircleIcon, CircleNotchIcon, PaperPlaneTiltIcon, PlayIcon, PlusIcon, TrashIcon, XCircleIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
@@ -60,7 +61,7 @@ export function CodePanel({ questionId, problem, onAccepted }: { questionId: str
   }, [problem, savedTests])
 
   // Guests can use the editor; only signed-in users have drafts saved to their account.
-  const { status } = useAccount()
+  const { status,user } = useAccount()
   const signedIn = status === 'signed-in'
 
   useEffect(() => {
@@ -181,6 +182,7 @@ export function CodePanel({ questionId, problem, onAccepted }: { questionId: str
       maxMs = Math.max(maxMs, r.timeMs)
       const pass = r.status === 'ok' && ('g' in t ? (await sha256(normOutput(r.stdout))) === t.oh : sameOutput(r.stdout, t.output))
       if (!pass) {
+        if(r.status!=='unavailable')record(user,questionId,'failed')
         setSubmission({ state: 'failed', index: i, total: all.length, input, expected: 'g' in t ? null : t.output, result: r })
         setRunning(null)
         return

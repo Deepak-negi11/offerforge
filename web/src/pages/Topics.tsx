@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { QuestionList } from '../components/QuestionRow'
 import { CompanyLogo, EmptyState, Segmented } from '../components/ui'
-import { useAtlas, type Question, type Track } from '../lib/data'
+import { EXPERIENCE, experienceOf, experienceParam, useAtlas, type Experience, type Question } from '../lib/data'
 
 const AREAS = [
   { id: 'dsa', label: 'Data structures and algorithms', cats: ['DSA'] },
@@ -22,12 +22,12 @@ interface TopicStat {
   diff: { Easy: number; Medium: number; Hard: number }
 }
 
-function useTopicStats(track: Track | '') {
+function useTopicStats(level: Experience | '') {
   const atlas = useAtlas()
   return useMemo(() => {
     const byTopic = new Map<string, Question[]>()
     for (const q of atlas.questions) {
-      if (q.kind !== 'question' || (track && q.track !== track)) continue
+      if (q.kind !== 'question' || (level && experienceOf(q) !== level)) continue
       for (const t of q.topics) byTopic.set(t, [...(byTopic.get(t) ?? []), q])
     }
     const stats: TopicStat[] = []
@@ -46,7 +46,7 @@ function useTopicStats(track: Track | '') {
       stats.push({ topic, total: qs.length, area, companies: [...comp.entries()].sort((a, b) => b[1] - a[1]), diff })
     }
     return stats.sort((a, b) => b.total - a.total)
-  }, [atlas, track])
+  }, [atlas, level])
 }
 
 export function TopicsPage() {
@@ -79,31 +79,48 @@ export function TopicsPage() {
   )
 }
 
-function TrackPicker({ value, onChange }: { value: Track | ''; onChange: (v: Track | '') => void }) {
+function LevelPicker({ value, onChange, counts }: { value: Experience | ''; onChange: (v: Experience | '') => void; counts?: Map<Experience, number> }) {
   return (
-    <div className="flex items-center gap-2">
-      <span className="text-sm text-muted">Hiring track</span>
-      <Segmented
-        label="Hiring track"
+    <label className="flex items-center gap-2">
+      <span className="text-sm text-muted">Experience level</span>
+      <select
         value={value}
-        onChange={onChange}
-        options={[
-          { value: '', label: 'Both' },
-          { value: 'intern', label: 'Internship' },
-          { value: 'fulltime', label: 'Full-time' },
-        ]}
-      />
-    </div>
+        onChange={(e) => onChange(e.target.value as Experience | '')}
+        className="h-9 rounded-lg border border-line bg-surface px-2 text-sm text-fg outline-none hover:border-line-strong focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25"
+      >
+        <option value="">All levels{counts ? ` (${[...counts.values()].reduce((a, b) => a + b, 0)})` : ''}</option>
+        {EXPERIENCE.filter((e) => !counts || counts.get(e.value) || e.value === value).map((e) => (
+          <option key={e.value} value={e.value}>
+            {e.label}
+            {counts ? ` (${counts.get(e.value) ?? 0})` : ''}
+          </option>
+        ))}
+      </select>
+    </label>
   )
+}
+
+/** Keeps the level in the URL so a filtered view can be shared or reopened. */
+function useLevelParam() {
+  const [params, setParams] = useSearchParams()
+  const level = experienceParam(params)
+  const setLevel = (v: Experience | '') => {
+    const next = new URLSearchParams(params)
+    next.delete('track')
+    if (v) next.set('level', v)
+    else next.delete('level')
+    setParams(next, { replace: true })
+  }
+  return [level, setLevel] as const
 }
 
 function Browse() {
   const atlas = useAtlas()
-  const [track, setTrack] = useState<Track | ''>('')
-  const stats = useTopicStats(track)
+  const [level, setLevel] = useLevelParam()
+  const stats = useTopicStats(level)
   return (
     <div className="mt-6 space-y-12">
-      <TrackPicker value={track} onChange={setTrack} />
+      <LevelPicker value={level} onChange={setLevel} />
       {AREAS.map((area) => {
         const list = stats.filter((s) => s.area === area.id)
         if (!list.length) return null
@@ -116,7 +133,7 @@ function Browse() {
               {list.map((s) => (
                 <li key={s.topic}>
                   <Link
-                    to={`/topics/${encodeURIComponent(s.topic)}${track ? `?track=${track}` : ''}`}
+                    to={`/topics/${encodeURIComponent(s.topic)}${level ? `?level=${level}` : ''}`}
                     className="group flex h-full flex-col rounded-xl border border-line bg-surface p-4 transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-accent-line hover:shadow-panel"
                   >
                     <div className="flex items-baseline justify-between gap-3">
@@ -157,10 +174,10 @@ function Browse() {
 function Compare() {
   const atlas = useAtlas()
   const [area, setArea] = useState<AreaId>('dsa')
-  const [track, setTrack] = useState<Track | ''>('')
+  const [level, setLevel] = useLevelParam()
   const { topics, rows, max } = useMemo(() => {
     const cats = AREAS.find((a) => a.id === area)!.cats as readonly string[]
-    const qs = atlas.questions.filter((q) => q.kind === 'question' && cats.includes(q.category) && (!track || q.track === track))
+    const qs = atlas.questions.filter((q) => q.kind === 'question' && cats.includes(q.category) && (!level || experienceOf(q) === level))
     const totals = new Map<string, number>()
     for (const q of qs) for (const t of q.topics) totals.set(t, (totals.get(t) ?? 0) + 1)
     const topics = [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12)
@@ -180,7 +197,7 @@ function Compare() {
     let max = 1
     for (const r of rows) for (const [t] of topics) max = Math.max(max, r.cells.get(t) ?? 0)
     return { topics, rows, max }
-  }, [atlas, area, track])
+  }, [atlas, area, level])
 
   const shade = (v: number) => (v ? 0.14 + 0.86 * (v / max) : 0)
 
@@ -206,12 +223,12 @@ function Compare() {
           <span className="text-sm text-muted">Question type</span>
           <Segmented label="Question type" value={area} onChange={setArea} options={AREAS.filter((a) => a.id !== 'other').map((a) => ({ value: a.id, label: { dsa: 'DSA', ai: 'AI/ML', core: 'CS fundamentals', design: 'Backend and design' }[a.id as 'dsa'] }))} />
         </div>
-        <TrackPicker value={track} onChange={setTrack} />
+        <LevelPicker value={level} onChange={setLevel} />
       </div>
 
       {rows.length === 0 ? (
         <div className="mt-6">
-          <EmptyState title="No data for this combination" body="Try the other track or question type." />
+          <EmptyState title="No data for this combination" body="Try another experience level or question type." />
         </div>
       ) : (
         <div className="mt-5 overflow-x-auto rounded-xl border border-line bg-surface shadow-panel">
@@ -248,7 +265,7 @@ function Compare() {
                       <td key={t} className="p-0.5 text-center">
                         {v ? (
                           <Link
-                            to={`/questions?company=${c.slug}&topic=${encodeURIComponent(t)}${track ? `&track=${track}` : ''}`}
+                            to={`/questions?company=${c.slug}&topic=${encodeURIComponent(t)}${level ? `&level=${level}` : ''}`}
                             className="mx-auto grid h-8 w-full max-w-16 place-items-center rounded-md tabular-nums text-xs transition-transform hover:scale-105"
                             style={{ background: `color-mix(in oklab, var(--accent) ${Math.round(s * 100)}%, transparent)`, color: s > 0.5 ? 'var(--accent-fg)' : 'var(--fg)' }}
                             aria-label={`${c.name}, ${t}: ${v} questions`}
@@ -278,7 +295,7 @@ export function TopicPage() {
   const { topic = '' } = useParams()
   const atlas = useAtlas()
   const [params, setParams] = useSearchParams()
-  const track = (params.get('track') as Track) || ''
+  const [level, setLevel] = useLevelParam()
   const difficulty = params.get('difficulty') ?? ''
   const setParam = (k: string, v: string) => {
     const next = new URLSearchParams(params)
@@ -287,8 +304,13 @@ export function TopicPage() {
     setParams(next, { replace: true })
   }
   const all = useMemo(() => atlas.questions.filter((q) => q.kind === 'question' && q.topics.includes(topic)), [atlas, topic])
-  const inTrack = useMemo(() => all.filter((q) => !track || q.track === track), [all, track])
+  const inTrack = useMemo(() => all.filter((q) => !level || experienceOf(q) === level), [all, level])
   const qs = useMemo(() => inTrack.filter((q) => !difficulty || q.difficulty === difficulty).sort((a, b) => b.reports - a.reports), [inTrack, difficulty])
+  const levelCounts = useMemo(() => {
+    const m = new Map<Experience, number>()
+    for (const q of all) if (!difficulty || q.difficulty === difficulty) m.set(experienceOf(q), (m.get(experienceOf(q)) ?? 0) + 1)
+    return m
+  }, [all, difficulty])
   const companies = useMemo(() => {
     const m = new Map<string, number>()
     for (const q of qs) m.set(q.company, (m.get(q.company) ?? 0) + 1)
@@ -331,12 +353,12 @@ export function TopicPage() {
               ))}
             </select>
           </label>
-          <TrackPicker value={track} onChange={(v) => setParam('track', v)} />
+          <LevelPicker value={level} counts={levelCounts} onChange={setLevel} />
         </div>
       </header>
       <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0">
-          {qs.length ? <QuestionList questions={qs} showCompany /> : <EmptyState title="Nothing matches" body="Switch the hiring track or difficulty to see more." />}
+          {qs.length ? <QuestionList questions={qs} showCompany /> : <EmptyState title="Nothing matches" body="Switch the experience level or difficulty to see more." />}
         </div>
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <p className="mb-3 text-sm font-semibold text-fg">Companies asking {topic}</p>

@@ -1,27 +1,11 @@
 import { ArrowRightIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { HomeProgress } from './Plan'
 import { Link } from 'react-router-dom'
 import { CompanyLogo, Segmented } from '../components/ui'
 import { useAtlas, type Track } from '../lib/data'
 
 const POPULAR = ['amazon', 'google', 'microsoft', 'goldman-sachs', 'flipkart', 'tcs']
-const CYCLE = ['Google', 'Amazon', 'Microsoft', 'Adobe', 'Flipkart', 'Uber', 'Zoho']
-
-/** Swaps the company name every couple of seconds; stays still for reduced-motion users. */
-function CyclingWord({ words }: { words: string[] }) {
-  const [i, setI] = useState(0)
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const t = window.setInterval(() => setI((n) => (n + 1) % words.length), 2200)
-    return () => window.clearInterval(t)
-  }, [words.length])
-  return (
-    <span key={i} className="word-in inline-block" aria-live="off">
-      {words[i]}
-    </span>
-  )
-}
-
 export function Home() {
   const atlas = useAtlas()
   const [track, setTrack] = useState<Track | 'all'>('all')
@@ -37,7 +21,8 @@ export function Home() {
 
   return (
     <>
-      <section className="relative isolate -mx-4 overflow-x-clip px-4 pb-20 pt-14 text-center sm:-mx-6 sm:px-6 md:pb-24 md:pt-20">
+      <HomeProgress/>
+      <section className="relative isolate -mx-4 overflow-x-clip px-4 pb-12 pt-12 text-center sm:-mx-6 sm:px-6 md:pb-16 md:pt-16">
         <p
           className="enter inline-flex items-center gap-2 rounded-full border border-line bg-surface/70 px-4 py-1.5 text-sm text-muted backdrop-blur"
         >
@@ -47,32 +32,26 @@ export function Home() {
         <h1 className="mx-auto mt-7 max-w-4xl text-[2.4rem] font-medium leading-[1.06] tracking-[-0.04em] text-fg sm:text-5xl md:text-6xl lg:text-[4.1rem]">
           <span className="line-mask">
             <span className="line-rise" style={{ ['--i' as string]: 0 }}>
-              Know every round.
+              Practice what comes up
             </span>
           </span>
           <span className="line-mask">
             <span className="line-rise text-accent-ink" style={{ ['--i' as string]: 1 }}>
-              Get placed at <CyclingWord words={CYCLE} />.
+              again and again.
             </span>
           </span>
         </h1>
         <p className="enter mx-auto mt-6 max-w-[54ch] text-[15px] leading-relaxed text-muted md:text-base" style={{ ['--i' as string]: 6 }}>
-          Real interview questions from {atlas.stats.companies} companies, sorted by round for internships and full‑time roles. Read what was asked, then solve it in the built‑in editor.
+          Start with one question per solution pattern. Solve it in the editor, then try a variation or move on to the next pattern.
         </p>
         <div className="enter mt-8 flex flex-wrap items-center justify-center gap-3" style={{ ['--i' as string]: 8 }}>
-          <a
-            href="#companies"
-            className="group inline-flex h-12 items-center gap-2 rounded-full bg-fg px-7 text-[13px] font-bold uppercase tracking-[0.08em] text-bg transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-[0_10px_30px_-10px_var(--accent)] active:translate-y-0"
-          >
-            Start practising
-            <ArrowRightIcon size={16} weight="bold" className="transition-transform group-hover:translate-x-1" />
-          </a>
-          <Link
-            to="/topics"
-            className="inline-flex h-12 items-center rounded-full border border-fg/80 px-7 text-[13px] font-bold uppercase tracking-[0.08em] text-fg transition-[background-color,color,transform] hover:-translate-y-0.5 hover:bg-fg hover:text-bg active:translate-y-0"
-          >
-            Explore topics
+          <Link to="/important" className="inline-flex h-12 items-center gap-3 rounded-full bg-fg px-6 text-sm font-bold text-bg hover:opacity-85">
+            Start important questions <ArrowRightIcon size={18} weight="bold"/>
           </Link>
+          <Link to="/plan" className="inline-flex h-12 items-center rounded-full bg-accent-soft px-6 text-sm font-bold text-accent-ink hover:underline">Build my plan</Link>
+          <a href="#companies" className="inline-flex h-12 items-center rounded-full border border-line-strong bg-surface px-6 text-sm font-semibold text-fg hover:border-accent">
+            Browse companies
+          </a>
         </div>
       </section>
 

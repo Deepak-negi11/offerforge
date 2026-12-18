@@ -1,10 +1,20 @@
-import { ArrowLeftIcon, ArrowUpRightIcon, BookmarkSimpleIcon, BriefcaseIcon, CheckCircleIcon, GraduationCapIcon, ListBulletsIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
+import {
+  ArrowLeftIcon,
+  ArrowUpRightIcon,
+  BookmarkSimpleIcon,
+  BriefcaseIcon,
+  CheckCircleIcon,
+  GraduationCapIcon,
+  ListBulletsIcon,
+  MagnifyingGlassIcon,
+} from '@phosphor-icons/react'
 import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { QuestionList, QuestionRow } from '../components/QuestionRow'
 import { Chip, CompanyLogo, EmptyState } from '../components/ui'
 import { useAccount } from '../lib/account'
 import { LEVELS, TRACK_LABEL, byNewest, matchesText, useAtlas, useSortedTopics, type Company, type Process, type Question, type Track } from '../lib/data'
+import { ranked, pattern } from '../lib/plan'
 import { NotFound } from './NotFound'
 
 type View = 'all' | 'bookmarked' | 'solved'
@@ -23,7 +33,7 @@ function CompanyView({ company }: { company: Company }) {
   const atlas = useAtlas()
   const { bookmarks, solved } = useAccount()
   const [params, setParams] = useSearchParams()
-  const all = atlas.bySlug.get(company.slug) ?? []
+  const all = useMemo(() => atlas.bySlug.get(company.slug) ?? [], [atlas, company.slug])
 
   const defaultTrack: Track = company.counts.intern > company.counts.fulltime ? 'intern' : 'fulltime'
   const track = (params.get('track') as Track) || defaultTrack
@@ -36,7 +46,10 @@ function CompanyView({ company }: { company: Company }) {
 
   const set = (patch: Record<string, string>) => {
     const next = new URLSearchParams(params)
-    for (const [k, v] of Object.entries(patch)) v ? next.set(k, v) : next.delete(k)
+    for (const [k, v] of Object.entries(patch)) {
+      if (v) next.set(k, v)
+      else next.delete(k)
+    }
     setParams(next, { replace: true })
   }
 
@@ -52,15 +65,18 @@ function CompanyView({ company }: { company: Company }) {
 
   const filtered = useMemo(
     () =>
-      [...trackQs].sort(sort === 'newest' ? byNewest : (a, b) => b.reports - a.reports || (b.year ?? 0) - (a.year ?? 0)).filter(
-        (q) =>
-          (!category || q.category === category) &&
-          (!difficulty || q.difficulty === difficulty) &&
-          (view === 'all' || (view === 'bookmarked' ? bookmarks.has(q.id) : solved.has(q.id))) &&
-          matchesText(q, company.name, text),
-      ),
+      [...trackQs]
+        .sort(sort === 'newest' ? byNewest : (a, b) => b.reports - a.reports || (b.year ?? 0) - (a.year ?? 0))
+        .filter(
+          (q) =>
+            (!category || q.category === category) &&
+            (!difficulty || q.difficulty === difficulty) &&
+            (view === 'all' || (view === 'bookmarked' ? bookmarks.has(q.id) : solved.has(q.id))) &&
+            matchesText(q, company.name, text),
+        ),
     [trackQs, sort, category, difficulty, view, bookmarks, solved, text, company],
   )
+  const top = useMemo(() => ranked(filtered).slice(0, 10), [filtered])
   const byRound = useMemo(() => {
     const m = new Map<string, Question[]>()
     for (const q of filtered) m.set(q.round, [...(m.get(q.round) ?? []), q])
@@ -71,8 +87,22 @@ function CompanyView({ company }: { company: Company }) {
     for (const q of trackQs) m.set(q.category, (m.get(q.category) ?? 0) + 1)
     return [...m.entries()].sort((a, b) => b[1] - a[1])
   }, [trackQs])
+  const stories = useMemo(() => {
+    const posts = new Map<string, { title: string; items: Question[] }>()
+    for (const q of filtered)
+      for (const source of q.sources) {
+        if (source.platform === 'aggregator') continue
+        const post = posts.get(source.url) ?? { title: source.title, items: [] as Question[] }
+        post.items.push(q)
+        posts.set(source.url, post)
+      }
+    return [...posts.entries()].filter(([, p]) => new Set(p.items.map((q) => q.round)).size > 1).slice(0, 8)
+  }, [filtered])
   const topics = useSortedTopics(trackQs, 10)
-  const proc = pickProcess(company.processes.filter((p) => p.track === track), exp)
+  const proc = pickProcess(
+    company.processes.filter((p) => p.track === track),
+    exp,
+  )
   const nSaved = trackQs.filter((q) => bookmarks.has(q.id)).length
   const nSolved = trackQs.filter((q) => solved.has(q.id)).length
 
@@ -92,7 +122,12 @@ function CompanyView({ company }: { company: Company }) {
             </p>
           </div>
         </div>
-        <a href={`https://${company.domain}`} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-sm text-muted hover:text-accent-ink">
+        <a
+          href={`https://${company.domain}`}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="inline-flex items-center gap-1 text-sm text-muted hover:text-accent-ink"
+        >
           Careers page <ArrowUpRightIcon size={12} />
         </a>
       </header>
@@ -130,8 +165,15 @@ function CompanyView({ company }: { company: Company }) {
       {levelOptions.length > 1 && (
         <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
           <span className="shrink-0 text-sm font-medium text-muted">Experience level</span>
-          <div role="radiogroup" aria-label="Experience level" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
-            {[{ value: 'all', label: 'All levels', count: allTrackQs.length }, ...levelOptions.map((l) => ({ value: l.value || 'none', label: l.label, count: levelCounts.get(l.value || 'none') ?? 0 }))].map((o) => (
+          <div
+            role="radiogroup"
+            aria-label="Experience level"
+            className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
+          >
+            {[
+              { value: 'all', label: 'All levels', count: allTrackQs.length },
+              ...levelOptions.map((l) => ({ value: l.value || 'none', label: l.label, count: levelCounts.get(l.value || 'none') ?? 0 })),
+            ].map((o) => (
               <button
                 key={o.value}
                 role="radio"
@@ -151,6 +193,59 @@ function CompanyView({ company }: { company: Company }) {
 
       <div className="grid gap-10 pt-8 lg:grid-cols-[minmax(0,1fr)_260px]">
         <div className="min-w-0 space-y-8">
+          {view === 'all' && !!top.length && (
+            <section className="rounded-xl border border-line bg-surface p-5">
+              <h2 className="text-lg font-semibold text-fg">
+                Top {top.length} at {company.name}
+              </h2>
+              <p className="mt-1 text-sm text-muted">One per pattern where known. Ranked by distinct sources, known patterns and verification.</p>
+              <ol className="mt-3 divide-y divide-line">
+                {top.map(({ q, reports }, i) => (
+                  <li key={q.id}>
+                    <Link className="flex items-center gap-3 py-3 text-sm text-fg hover:text-accent-ink" to={'/q/' + q.id}>
+                      <span className="text-subtle">{i + 1}</span>
+                      <span className="flex-1 font-semibold">
+                        {q.title}
+                        <span className="block text-xs font-normal text-muted">
+                          {pattern(q) ?? q.category} · {q.verified ? 'Verified' : 'Unverified'}
+                        </span>
+                      </span>
+                      {reports} {reports === 1 ? 'report' : 'reports'}
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+          {!!stories.length && view === 'all' && (
+            <details className="rounded-xl border border-line p-4 text-sm text-fg">
+              <summary className="cursor-pointer font-semibold">Interview experiences · Round by round</summary>
+              <p className="mt-2 text-xs text-muted">Questions sharing a source post, ordered by interview stage. Some posts cover multiple candidates.</p>
+              {stories.map(([url, post]) => (
+                <details key={url} className="mt-4">
+                  <summary className="cursor-pointer">{post.title || 'Candidate report'}</summary>
+                  <ol className="my-3 space-y-3 border-l border-accent-line pl-4">
+                    {byRound.map(([round, qs]) => {
+                      const items = qs.filter((q) => post.items.includes(q))
+                      return items.length ? (
+                        <li key={round}>
+                          <b>{round}</b>
+                          {items.map((q) => (
+                            <Link className="mt-1 block text-accent-ink hover:underline" key={q.id} to={'/q/' + q.id}>
+                              {q.title}
+                            </Link>
+                          ))}
+                        </li>
+                      ) : null
+                    })}
+                  </ol>
+                  <a className="text-xs text-muted underline" href={url} target="_blank" rel="noreferrer">
+                    Original post ↗
+                  </a>
+                </details>
+              ))}
+            </details>
+          )}
           {proc && view === 'all' && (
             <section aria-labelledby="process-h" className="rounded-xl border border-line bg-surface p-5 shadow-panel">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -164,7 +259,10 @@ function CompanyView({ company }: { company: Company }) {
               <ol className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {proc.rounds.map((r, i) => (
                   <li key={i}>
-                    <a href={`#round-${slugify(r.canonical)}`} className="flex h-full gap-3 rounded-lg border border-line p-3 transition-colors hover:border-accent-line hover:bg-accent-soft/50">
+                    <a
+                      href={`#round-${slugify(r.canonical)}`}
+                      className="flex h-full gap-3 rounded-lg border border-line p-3 transition-colors hover:border-accent-line hover:bg-accent-soft/50"
+                    >
                       <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent tabular-nums text-xs text-accent-fg">{i + 1}</span>
                       <span className="min-w-0">
                         <span className="block text-sm font-semibold text-fg">{r.name}</span>
@@ -177,7 +275,13 @@ function CompanyView({ company }: { company: Company }) {
               <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-subtle">
                 Based on
                 {proc.sources.slice(0, 4).map((u, i) => (
-                  <a key={u} href={u} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-0.5 underline-offset-2 hover:text-accent-ink hover:underline">
+                  <a
+                    key={u}
+                    href={u}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="inline-flex items-center gap-0.5 underline-offset-2 hover:text-accent-ink hover:underline"
+                  >
                     candidate post {i + 1} <ArrowUpRightIcon size={10} />
                   </a>
                 ))}
@@ -200,7 +304,10 @@ function CompanyView({ company }: { company: Company }) {
                     role="tab"
                     aria-selected={view === v}
                     onClick={() => set({ view: v === 'all' ? '' : v })}
-                    className={'flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium transition-colors sm:px-3 ' + (view === v ? 'bg-surface text-fg shadow-panel' : 'text-muted hover:text-fg')}
+                    className={
+                      'flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium transition-colors sm:px-3 ' +
+                      (view === v ? 'bg-surface text-fg shadow-panel' : 'text-muted hover:text-fg')
+                    }
                   >
                     <I size={15} weight={view === v ? 'fill' : 'regular'} />
                     {v === 'all' ? (
@@ -283,7 +390,10 @@ function CompanyView({ company }: { company: Company }) {
                     : 'Open a question, solve it in the editor, and mark it solved.'
                 }
                 action={
-                  <button onClick={() => set({ view: '' })} className="h-9 rounded-lg border border-line bg-surface px-3 text-sm font-medium text-fg hover:border-line-strong">
+                  <button
+                    onClick={() => set({ view: '' })}
+                    className="h-9 rounded-lg border border-line bg-surface px-3 text-sm font-medium text-fg hover:border-line-strong"
+                  >
                     See all questions
                   </button>
                 }
@@ -291,7 +401,11 @@ function CompanyView({ company }: { company: Company }) {
             ) : (
               <EmptyState
                 title={trackQs.length ? 'Nothing matches these filters' : `No ${TRACK_LABEL[track].toLowerCase()} questions yet`}
-                body={trackQs.length ? 'Clear the search or choose another type or role.' : `We haven't found sourced ${TRACK_LABEL[track].toLowerCase()} questions for ${company.name} yet.`}
+                body={
+                  trackQs.length
+                    ? 'Clear the search or choose another type or role.'
+                    : `We haven't found sourced ${TRACK_LABEL[track].toLowerCase()} questions for ${company.name} yet.`
+                }
               />
             )
           ) : view !== 'all' ? (
@@ -328,7 +442,10 @@ function CompanyView({ company }: { company: Company }) {
               <ul className="space-y-0.5">
                 {byRound.map(([round, qs]) => (
                   <li key={round}>
-                    <a href={`#round-${slugify(round)}`} className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-fg">
+                    <a
+                      href={`#round-${slugify(round)}`}
+                      className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-fg"
+                    >
                       {round}
                       <span className="tabular-nums text-xs text-subtle">{qs.length}</span>
                     </a>

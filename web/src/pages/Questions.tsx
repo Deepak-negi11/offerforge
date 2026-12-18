@@ -1,12 +1,14 @@
 import { FunnelSimpleIcon, MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { groupKey } from '../lib/importance'
+import { usable } from '../lib/plan'
 import { QuestionList } from '../components/QuestionRow'
 import { EmptyState, Select } from '../components/ui'
-import { TRACK_LABEL, byNewest, matchesText, useAtlas, type Question } from '../lib/data'
+import { EXPERIENCE, byNewest, experienceOf, experienceParam, matchesText, useAtlas, type Question } from '../lib/data'
 import { useAccount } from '../lib/account'
 
-const KEYS = ['company', 'track', 'round', 'category', 'topic', 'difficulty', 'status'] as const
+const KEYS = ['company', 'level', 'round', 'category', 'topic', 'difficulty', 'status'] as const
 type Key = (typeof KEYS)[number]
 
 export function QuestionsPage() {
@@ -15,11 +17,13 @@ export function QuestionsPage() {
   const [params, setParams] = useSearchParams()
   const [showFilters, setShowFilters] = useState(false)
   const f = Object.fromEntries(KEYS.map((k) => [k, params.get(k) ?? ''])) as Record<Key, string>
+  f.level = experienceParam(params)
   const text = params.get('q') ?? ''
   const sort = params.get('sort') ?? 'newest'
 
   const set = (k: string, v: string) => {
     const next = new URLSearchParams(params)
+    if (k === 'level') next.delete('track')
     if (v) next.set(k, v)
     else next.delete(k)
     setParams(next, { replace: true })
@@ -28,26 +32,40 @@ export function QuestionsPage() {
   // Each facet's counts reflect every other active filter, so options never lead to zero results.
   const passes = (q: Question, skip?: Key) =>
     (skip === 'company' || !f.company || q.company === f.company) &&
-    (skip === 'track' || !f.track || q.track === f.track) &&
+    (skip === 'level' || !f.level || experienceOf(q) === f.level) &&
     (skip === 'round' || !f.round || q.round === f.round) &&
     (skip === 'category' || !f.category || q.category === f.category) &&
     (skip === 'topic' || !f.topic || q.topics.includes(f.topic)) &&
     (skip === 'difficulty' || !f.difficulty || q.difficulty === f.difficulty) &&
-    (skip === 'status' ||
-      !f.status ||
-      (f.status === 'unsolved' ? !solved.has(q.id) : f.status === 'solved' ? solved.has(q.id) : bookmarks.has(q.id)))
+    (skip === 'status' || !f.status || (f.status === 'unsolved' ? !solved.has(q.id) : f.status === 'solved' ? solved.has(q.id) : bookmarks.has(q.id)))
 
+  const source = params.get('source') ?? ''
+  const raw = params.get('raw') === '1'
   const textMatched = useMemo(
-    () => atlas.questions.filter((q) => q.kind === 'question' && matchesText(q, atlas.companyBySlug.get(q.company)!.name, text)),
-    [atlas, text],
+    () =>
+      atlas.questions.filter(
+        (q) =>
+          q.kind === 'question' &&
+          (raw || usable(q)) &&
+          (!source || (source === 'verified' ? q.verified : !q.verified)) &&
+          matchesText(q, atlas.companyBySlug.get(q.company)!.name, text),
+      ),
+    [atlas, text, source, raw],
   )
 
   const facet = (key: Key, get: (q: Question) => string | string[] | null) => {
     const m = new Map<string, number>()
+    const unique = new Set<string>()
     for (const q of textMatched) {
       if (!passes(q, key)) continue
       const v = get(q)
-      for (const x of Array.isArray(v) ? v : v ? [v] : []) m.set(x, (m.get(x) ?? 0) + 1)
+      const id = raw ? q.id : groupKey(q)
+      for (const x of Array.isArray(v) ? v : v ? [v] : []) {
+        const pair = x + '|' + id
+        if (unique.has(pair)) continue
+        unique.add(pair)
+        m.set(x, (m.get(x) ?? 0) + 1)
+      }
     }
     return m
   }
@@ -55,14 +73,22 @@ export function QuestionsPage() {
   const results = useMemo(() => {
     const r = textMatched.filter((q) => passes(q))
     if (sort === 'newest') r.sort(byNewest)
-    else if (sort === 'company') r.sort((a, b) => a.company.localeCompare(b.company) || (atlas.roundRank.get(a.round) ?? 99) - (atlas.roundRank.get(b.round) ?? 99))
+    else if (sort === 'company')
+      r.sort((a, b) => a.company.localeCompare(b.company) || (atlas.roundRank.get(a.round) ?? 99) - (atlas.roundRank.get(b.round) ?? 99))
     else if (sort === 'reports') r.sort((a, b) => b.reports - a.reports || (b.year ?? 0) - (a.year ?? 0))
-    return r
+    if (raw) return r
+    const seen = new Set<string>()
+    return r.filter((q) => {
+      const k = groupKey(q)
+      if (seen.has(k)) return false
+      seen.add(k)
+      return true
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [textMatched, params, bookmarks, solved])
 
   const companyFacet = facet('company', (q) => q.company)
-  const trackFacet = facet('track', (q) => q.track)
+  const levelFacet = facet('level', (q) => experienceOf(q))
   const roundFacet = facet('round', (q) => q.round)
   const catFacet = facet('category', (q) => q.category)
   const topicFacet = facet('topic', (q) => q.topics)
@@ -80,10 +106,15 @@ export function QuestionsPage() {
         options={atlas.companies.map((c) => ({ value: c.slug, label: c.name, count: companyFacet.get(c.slug) ?? 0 }))}
       />
       <Select
-        label="Track"
-        value={f.track}
-        onChange={(v) => set('track', v)}
-        options={(['intern', 'fulltime'] as const).map((t) => ({ value: t, label: TRACK_LABEL[t], count: trackFacet.get(t) ?? 0 }))}
+        label="Experience level"
+        value={f.level}
+        onChange={(v) => set('level', v)}
+        options={EXPERIENCE.filter((e) => levelFacet.has(e.value) || e.value === f.level).map((e) => ({
+          value: e.value,
+          label: e.label,
+          count: levelFacet.get(e.value) ?? 0,
+        }))}
+        allLabel="All levels"
       />
       <Select
         label="Round"
@@ -129,7 +160,12 @@ export function QuestionsPage() {
   return (
     <div className="pt-10">
       <h1 className="text-3xl font-semibold tracking-[-0.015em] text-fg md:text-4xl">Question bank</h1>
-      <p className="mt-2 max-w-[60ch] text-muted">Filter every sourced question across companies, rounds and topics. Filters live in the URL, so you can share a view.</p>
+      <p className="mt-2 max-w-[60ch] text-muted">
+        Browse every report or{' '}
+        <Link className="font-semibold text-accent-ink hover:underline" to={'/important' + (f.level ? '?level=' + f.level : '')}>
+          practice one important question per pattern →
+        </Link>
+      </p>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[230px_minmax(0,1fr)]">
         <aside className="hidden min-w-0 lg:block">
@@ -174,6 +210,22 @@ export function QuestionsPage() {
             </div>
           </div>
 
+          <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-muted">
+            <select
+              aria-label="Source verification"
+              value={source}
+              onChange={(e) => set('source', e.target.value)}
+              className="rounded-lg border border-line bg-surface px-2 py-2"
+            >
+              <option value="">All sources</option>
+              <option value="verified">Verified only</option>
+              <option value="unverified">Unverified only</option>
+            </select>
+            <label className="inline-flex items-center gap-2">
+              <input type="checkbox" checked={raw} onChange={(e) => set('raw', e.target.checked ? '1' : '')} />
+              Show duplicate and incomplete reports
+            </label>
+          </div>
           {showFilters && <div className="expand mt-4 rounded-xl border border-line bg-surface p-4 lg:hidden">{filters}</div>}
 
           <div className="mb-4 mt-5 flex flex-wrap items-center gap-2">
@@ -185,9 +237,9 @@ export function QuestionsPage() {
                 key={k}
                 onClick={() => set(k, '')}
                 className="inline-flex items-center gap-1 rounded-full border border-accent-line bg-accent-soft px-2.5 py-0.5 text-xs font-medium text-accent-ink"
-                aria-label={`Remove filter ${k}`}
+                aria-label={`Remove ${k} filter`}
               >
-                {k === 'company' ? atlas.companyBySlug.get(f[k])?.name : k === 'track' ? TRACK_LABEL[f[k] as 'intern'] : f[k]}
+                {k === 'company' ? atlas.companyBySlug.get(f[k])?.name : k === 'level' ? EXPERIENCE.find((e) => e.value === f[k])?.label : f[k]}
                 <XIcon size={12} />
               </button>
             ))}
@@ -206,7 +258,10 @@ export function QuestionsPage() {
               body="Try removing a filter or searching for a broader term like a topic name."
               action={
                 (active.length > 0 || text) && (
-                  <button onClick={() => setParams(new URLSearchParams(), { replace: true })} className="h-9 rounded-lg border border-line bg-surface px-3 text-sm font-medium text-fg">
+                  <button
+                    onClick={() => setParams(new URLSearchParams(), { replace: true })}
+                    className="h-9 rounded-lg border border-line bg-surface px-3 text-sm font-medium text-fg"
+                  >
                     Reset everything
                   </button>
                 )

@@ -132,6 +132,28 @@ export const LEVELS: { value: Exclude<Level, 'intern'>; label: string; short: st
   { value: '', label: 'Level not stated', short: 'Not stated' },
 ]
 
+/**
+ * One experience filter for every page. Internships, SDE-1 and full-time posts that don't state a level are
+ * grouped as "freshers": they ask the same kind of questions, and splitting them hid useful ones.
+ */
+export type Experience = 'fresher' | 'mid' | 'senior'
+
+export const EXPERIENCE: { value: Experience; label: string; short: string }[] = [
+  { value: 'fresher', label: 'SDE-1 and internships · 0–2 yrs', short: 'SDE-1' },
+  { value: 'mid', label: 'SDE-2 · 2–5 yrs', short: 'SDE-2' },
+  { value: 'senior', label: 'SDE-3+ · 5+ yrs', short: 'SDE-3+' },
+]
+
+export const experienceOf = (q: { level: Level }): Experience => (q.level === 'mid' || q.level === 'senior' ? q.level : 'fresher')
+
+/** Reads ?level=, mapping older links (?level=entry, ?track=intern and so on) onto the merged levels. */
+export const experienceParam = (params: URLSearchParams): Experience | '' => {
+  const v = params.get('level')
+  if (v === 'mid' || v === 'senior' || v === 'fresher') return v
+  if (v === 'intern' || v === 'entry' || v === 'none' || params.get('track') === 'intern') return 'fresher'
+  return ''
+}
+
 export interface ProcessRound {
   name: string
   canonical: string

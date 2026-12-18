@@ -55,6 +55,7 @@ export function QuestionRow({ q, showCompany = false, showRound = true }: RowPro
             </div>
           )}
           {q.year && <span className="tabular-nums text-subtle">{q.year}</span>}
+          {!q.verified&&<span className="text-subtle">Unverified</span>}
           {q.verified && (
             <span className="inline-flex items-center gap-1 rounded-full border border-easy/30 bg-easy/10 px-2 py-0.5 font-medium text-easy" title="We re-checked the source page and found this question in it">
               <SealCheckIcon size={12} weight="fill" /> Verified

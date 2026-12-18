@@ -19,6 +19,13 @@ OfferForge collects real interview questions from 68 companies and organises the
 - **Sourced data.** Each question shows where it was reported, how many candidates reported it and when. Questions found only on prep sites are labelled as secondary.
 - **Search** with ⌘K or `/`, dark and light themes, and layouts that work on phones.
 
+## Practice and review
+
+- Open `/plan` to set a company, role, experience and date. The schedule covers up to 30 days. Weekly counts start with activity recorded on this browser. Targets, guest progress and revision dates are local to each browser profile. Signed-in solved questions still sync.
+- Use `/important` for a curated practice list. Question counts group exact problems, while named pattern groups expose additional variants. Year breakdowns use the last reported year for each company entry.
+- Free mock practice runs browser examples. AI interviews forward the user's session key, optional résumé highlights and submitted material through the API to the chosen provider. Provider fees may apply. Never enable request-body logging for this route.
+- Run `python3 scripts/solutions.py` after rebuilding problems to refresh the on-demand Python programs. Run `python3 scripts/check-important.py` to regenerate and compare Important examples and tests against published files, or pass specific problem IDs. These commands run from the repository root with Node 24 and Python 3. Run `node --test web/test/*.mjs` for web data checks.
+
 ## Tech stack
 
 | Part | Built with |

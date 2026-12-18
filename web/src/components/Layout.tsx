@@ -10,8 +10,11 @@ import { LINKEDIN_URL } from '../lib/config'
 
 const NAV = [
   { to: '/', label: 'Companies', end: true },
+  { to: '/plan', label: 'My plan' },
+  { to: '/important', label: 'Important' },
   { to: '/questions', label: 'Questions' },
   { to: '/topics', label: 'Topics' },
+  { to: '/mock', label: 'Mock interview' },
 ]
 
 export function Layout() {
@@ -56,7 +59,7 @@ function Shell() {
             <span className="transition-transform duration-300 group-hover:-rotate-6">
               <LogoMark size={34} />
             </span>
-            <span className="text-lg font-bold tracking-[-0.03em] sm:text-[22px]">
+            <span className="text-lg max-[359px]:hidden font-bold tracking-[-0.03em] sm:text-[22px]">
               Offer<span className="text-accent-ink">Forge</span>
             </span>
           </Link>
@@ -67,7 +70,7 @@ function Shell() {
                 to={n.to}
                 end={n.end}
                 className={({ isActive }) =>
-                  'rounded-full px-4 py-2 text-[15px] font-medium transition-[color,background-color,box-shadow] ' +
+                  'whitespace-nowrap rounded-full px-2.5 py-2 text-sm font-medium transition-[color,background-color,box-shadow] ' +
                   (isActive ? 'bg-surface text-fg shadow-panel ring-1 ring-line' : 'text-muted hover:text-fg')
                 }
               >
@@ -79,13 +82,13 @@ function Shell() {
             <button
               onClick={() => setPaletteOpen(true)}
               aria-label="Search"
-              className="hidden h-10 items-center gap-2.5 rounded-lg border border-line bg-surface px-3 text-[15px] text-subtle transition-colors hover:border-line-strong hover:text-fg sm:flex xl:w-52"
+              className="hidden h-10 items-center gap-2.5 rounded-lg border border-line bg-surface px-3 text-[15px] text-subtle transition-colors hover:border-line-strong hover:text-fg sm:flex xl:w-36"
             >
               <MagnifyingGlassIcon size={18} />
               <span className="hidden flex-1 text-left xl:inline">Search…</span>
               <kbd className="hidden rounded border border-line bg-surface-2 px-1.5 text-[11px] xl:inline">⌘K</kbd>
             </button>
-            <GitHubStar className="hidden xl:inline-flex" />
+            <GitHubStar className="hidden 2xl:inline-flex" />
             <ThemeToggle />
             <AccountButton />
             <button

@@ -1,3 +1,4 @@
+import { interview } from './interview.js'
 import express from 'express'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
@@ -113,6 +114,11 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const LANGS = new Set(['javascript', 'python', 'cpp', 'java', 'notes'])
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, runner: Boolean(PISTON_URL) }))
+
+app.post('/api/interview', (req, res) => {
+  if (!rateLimit('interview:' + req.ip, 30, 60000)) return res.status(429).json({ error: 'Too many interview requests. Retry in a minute.' })
+  return interview(req, res)
+})
 
 // ---------- auth ----------
 // With email verification on, an email account can't get a session until its owner types the code we email.

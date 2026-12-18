@@ -5,7 +5,7 @@ import { LINKEDIN_URL } from '../lib/config'
 // Public contact for privacy and account requests (shown on /privacy and /terms).
 // Leave empty to point people to a private LinkedIn message instead.
 export const CONTACT_EMAIL = ''
-const UPDATED = '24 October 2026'
+const UPDATED = '18 December 2026'
 
 function Doc({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -38,6 +38,11 @@ export function PrivacyPage() {
         OfferForge is a free interview-preparation site. This page explains what we collect, why, and who processes it. We
         don't sell your data or show ads.
       </p>
+      <section>
+        <h2>Mock interviews</h2>
+        <p>Free sessions use no AI key. In AI sessions, our server forwards your key, optional résumé highlights, selected interview settings, questions and submitted answers (including code and dictated text) to the provider you choose. OfferForge does not save the key or mock answers to your account. Provider billing and data policies apply. Optional dictation may send audio to your browser’s speech service.</p>
+      </section>
+      <p>Your study target, revision queue and dated practice history are stored locally in this browser, separately for guests and each account.</p>
       <section>
         <h2>What we collect</h2>
         <ul>

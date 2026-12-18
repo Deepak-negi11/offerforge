@@ -1,20 +1,28 @@
-import {
-  ArrowRightIcon,
-  ArrowSquareOutIcon,
-  BookmarkSimpleIcon,
-  CaretRightIcon,
-  CheckCircleIcon,
-  CodeIcon,
-  NotePencilIcon,
-} from '@phosphor-icons/react'
+import { pattern } from '../lib/plan'
+import { groupKey } from '../lib/importance'
+import { ArrowRightIcon, ArrowSquareOutIcon, BookmarkSimpleIcon, CaretRightIcon, CheckCircleIcon, CodeIcon, NotePencilIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Practice, Solutions } from '../components/Practice'
 import { CodePanel } from '../components/CodePanel'
 import { NotesPanel } from '../components/NotesPanel'
 import { Markdown } from '../components/Markdown'
 import { Chip, CompanyLogo, Difficulty } from '../components/ui'
 import { useAccount } from '../lib/account'
-import { LEVELS, TRACK_LABEL, byNewest, isCoding, useAtlas, useDetail, useProblem, type AtlasIndex, type Detail, type Problem, type Question } from '../lib/data'
+import {
+  LEVELS,
+  TRACK_LABEL,
+  byNewest,
+  isCoding,
+  useAtlas,
+  useDetail,
+  useProblem,
+  type AtlasIndex,
+  type Detail,
+  type Problem,
+  type Question,
+} from '../lib/data'
+import { completed, useStudy } from '../lib/study'
 import { NotFound } from './NotFound'
 
 export function WorkspacePage() {
@@ -32,6 +40,15 @@ function Workspace({ q }: { q: Question }) {
   const { problem } = useProblem(q)
   const [mode, setMode] = useState<'code' | 'notes'>(isCoding(q) ? 'code' : 'notes')
   const [mobileTab, setMobileTab] = useState<'question' | 'solve'>('question')
+  const [focus, setFocus] = useState(false)
+  useEffect(() => {
+    if (!focus) return
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFocus(false)
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [focus])
   const [left, setLeft] = useState(42)
   const dragging = useRef(false)
   const wrap = useRef<HTMLDivElement>(null)
@@ -63,13 +80,25 @@ function Workspace({ q }: { q: Question }) {
             role="tab"
             aria-selected={mode === m}
             onClick={() => setMode(m)}
-            className={'flex items-center gap-1.5 rounded-md px-2.5 py-1 text-sm font-medium transition-colors ' + (mode === m ? 'bg-surface text-fg shadow-panel' : 'text-muted hover:text-fg')}
+            className={
+              'flex items-center gap-1.5 rounded-md px-2.5 py-1 text-sm font-medium transition-colors ' +
+              (mode === m ? 'bg-surface text-fg shadow-panel' : 'text-muted hover:text-fg')
+            }
           >
             <I size={15} /> {label}
           </button>
         ))}
+        <button aria-pressed={focus} className="ml-auto hidden px-2 text-sm font-semibold text-accent-ink lg:block" onClick={() => setFocus(!focus)}>
+          {focus ? 'Exit focus' : 'Focus'}
+        </button>
       </div>
-      <div className="min-h-0 flex-1">{mode === 'code' ? <CodePanel questionId={q.id} problem={problem} onAccepted={() => !solved.has(q.id) && toggle('solved', q.id)} /> : <NotesPanel questionId={q.id} category={q.category} />}</div>
+      <div className="min-h-0 flex-1">
+        {mode === 'code' ? (
+          <CodePanel questionId={q.id} problem={problem} onAccepted={() => !solved.has(q.id) && toggle('solved', q.id)} />
+        ) : (
+          <NotesPanel questionId={q.id} category={q.category} />
+        )}
+      </div>
     </div>
   )
 
@@ -120,7 +149,10 @@ function Workspace({ q }: { q: Question }) {
         >
           <span className="w-px bg-line transition-colors group-hover:bg-accent group-focus-visible:bg-accent" />
         </div>
-        <section aria-label="Solve" className={'min-h-0 min-w-0 flex-1 lg:block ' + (mobileTab === 'solve' ? 'block' : 'hidden')}>
+        <section
+          aria-label="Solve"
+          className={(focus ? 'lg:fixed lg:inset-0 lg:z-50 lg:bg-bg ' : '') + 'min-h-0 min-w-0 flex-1 lg:block ' + (mobileTab === 'solve' ? 'block' : 'hidden')}
+        >
           {solvePane}
         </section>
       </div>
@@ -135,12 +167,29 @@ function QuestionDetail({ q, problem }: { q: Question; problem: Problem | null }
   const alsoAt = q.leetcodeSlug ? [...new Set((atlas.byLeetcode.get(q.leetcodeSlug) ?? []).map((x) => x.company).filter((c) => c !== q.company))] : []
   const detail = useDetail(q)
   const similar = similarQuestions(atlas, q)
-  const next = nextQuestion(atlas, q)
+  const [params] = useSearchParams()
+  const studying = params.get('from') === 'important'
+  const { area } = useStudy(params, studying)
+  const back = new URLSearchParams(params)
+  back.delete('from')
+  const index = area.groups.findIndex((g) => g.rep.id === q.id || g.variants.some((v) => v.rep.id === q.id))
+  const ordered = [...area.groups.slice(index + 1), ...area.groups.slice(0, index + 1)]
+  const next = studying ? ordered.find((g) => !completed(g, solved))?.rep : nextQuestion(atlas, q)
   const isSolved = solved.has(q.id)
   const isSaved = bookmarks.has(q.id)
 
   return (
     <div className="mx-auto max-w-2xl px-5 py-6 lg:px-8">
+      {params.get('from') === 'plan' && (
+        <Link className="mb-3 inline-block text-sm font-semibold text-accent-ink" to={'/plan?view=' + encodeURIComponent(params.get('view') ?? '')}>
+          ← My study plan
+        </Link>
+      )}
+      {studying && (
+        <Link to={'/important?' + back} className="mb-4 inline-block text-sm font-semibold text-accent-ink hover:underline">
+          ← Important · {area.label}
+        </Link>
+      )}
       <div className="flex items-center justify-between gap-3">
         <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 text-sm text-muted">
           <Link to={`/company/${company.slug}`} className="flex shrink-0 items-center gap-2 hover:text-fg">
@@ -160,7 +209,10 @@ function QuestionDetail({ q, problem }: { q: Question; problem: Problem | null }
             aria-pressed={isSolved}
             aria-label={isSolved ? 'Solved. Click to unmark' : 'Mark solved'}
             title={isSolved ? 'Solved' : 'Mark solved'}
-            className={'grid size-9 place-items-center rounded-lg border transition-[background-color,border-color,transform] active:scale-[0.96] ' + (isSolved ? 'border-easy/40 bg-easy/10 text-easy' : 'border-line bg-surface text-muted hover:border-line-strong hover:text-fg')}
+            className={
+              'grid size-9 place-items-center rounded-lg border transition-[background-color,border-color,transform] active:scale-[0.96] ' +
+              (isSolved ? 'border-easy/40 bg-easy/10 text-easy' : 'border-line bg-surface text-muted hover:border-line-strong hover:text-fg')
+            }
           >
             <CheckCircleIcon size={18} weight={isSolved ? 'fill' : 'regular'} />
           </button>
@@ -169,13 +221,16 @@ function QuestionDetail({ q, problem }: { q: Question; problem: Problem | null }
             aria-pressed={isSaved}
             aria-label={isSaved ? 'Bookmarked. Click to remove' : 'Bookmark'}
             title={isSaved ? 'Bookmarked' : 'Bookmark'}
-            className={'grid size-9 place-items-center rounded-lg border transition-[background-color,border-color,transform] active:scale-[0.96] ' + (isSaved ? 'border-accent-line bg-accent-soft text-accent-ink' : 'border-line bg-surface text-muted hover:border-line-strong hover:text-fg')}
+            className={
+              'grid size-9 place-items-center rounded-lg border transition-[background-color,border-color,transform] active:scale-[0.96] ' +
+              (isSaved ? 'border-accent-line bg-accent-soft text-accent-ink' : 'border-line bg-surface text-muted hover:border-line-strong hover:text-fg')
+            }
           >
             <BookmarkSimpleIcon size={18} weight={isSaved ? 'fill' : 'regular'} />
           </button>
           {isSolved && next && (
             <Link
-              to={`/q/${next.id}`}
+              to={'/q/' + next.id + (studying ? '?' + params : '')}
               title={`Next: ${next.title}`}
               className="flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg transition-transform active:scale-[0.98]"
             >
@@ -187,6 +242,7 @@ function QuestionDetail({ q, problem }: { q: Question; problem: Problem | null }
 
       <h1 className="mt-4 text-2xl font-semibold leading-tight tracking-[-0.015em] text-fg">{q.title}</h1>
 
+      <Practice q={q} />
       <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 rounded-xl border border-line bg-surface-2/50 p-4 text-sm sm:grid-cols-3">
         <Fact label="Type" value={q.category} />
         <Fact label="Difficulty" value={q.difficulty ? <Difficulty value={q.difficulty} /> : 'Not reported'} />
@@ -240,7 +296,11 @@ function QuestionDetail({ q, problem }: { q: Question; problem: Problem | null }
             {alsoAt.map((slug) => {
               const c = atlas.companyBySlug.get(slug)!
               return (
-                <Link key={slug} to={`/company/${slug}`} className="flex items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-sm text-fg hover:border-line-strong">
+                <Link
+                  key={slug}
+                  to={`/company/${slug}`}
+                  className="flex items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-sm text-fg hover:border-line-strong"
+                >
                   <CompanyLogo company={c} size={20} /> {c.name}
                 </Link>
               )
@@ -285,15 +345,16 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
 /** Same type of question with the most topics in common, from any company. Copies of this exact problem are skipped. */
 function similarQuestions(atlas: AtlasIndex, q: Question, limit = 6) {
   const topics = new Set(q.topics)
-  const seen = new Set([q.leetcodeSlug ?? q.title.toLowerCase()])
+  const family = pattern(q)
+  const seen = new Set([groupKey(q)])
   return atlas.questions
     .filter((x) => x.id !== q.id && x.kind === 'question' && x.category === q.category)
-    .map((x) => ({ x, shared: x.topics.filter((t) => topics.has(t)).length }))
+    .map((x) => ({ x, shared: (family && pattern(x) === family ? 100 : 0) + x.topics.filter((t) => topics.has(t)).length }))
     .filter(({ shared }) => shared > 0 || topics.size === 0)
     .sort((a, b) => b.shared - a.shared || Number(b.x.difficulty === q.difficulty) - Number(a.x.difficulty === q.difficulty) || b.x.reports - a.x.reports)
     .map(({ x }) => x)
     .filter((x) => {
-      const k = x.leetcodeSlug ?? x.title.toLowerCase()
+      const k = groupKey(x)
       if (seen.has(k)) return false
       seen.add(k)
       return true
@@ -307,7 +368,7 @@ function nextQuestion(atlas: AtlasIndex, q: Question) {
     .filter((x) => x.kind === 'question' && x.track === q.track)
     .sort((a, b) => (atlas.roundRank.get(a.round) ?? 99) - (atlas.roundRank.get(b.round) ?? 99) || byNewest(a, b))
   const i = list.findIndex((x) => x.id === q.id)
-  return i >= 0 ? list[i + 1] ?? null : null
+  return i >= 0 ? (list[i + 1] ?? null) : null
 }
 
 function ProblemStatement({ problem, q }: { problem: Problem; q: Question }) {
@@ -359,6 +420,7 @@ function ProblemStatement({ problem, q }: { problem: Problem; q: Question }) {
         </span>
       </section>
 
+      <Solutions q={q} problem={problem} />
       {problem.hints.length > 0 && (
         <section>
           <h2 className="text-sm font-semibold text-fg">Hints</h2>

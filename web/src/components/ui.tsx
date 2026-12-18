@@ -64,6 +64,7 @@ export function Segmented<T extends string>({
         const active = o.value === value
         return (
           <button
+            type="button"
             key={o.value}
             role="radio"
             aria-checked={active}

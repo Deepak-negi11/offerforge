@@ -1,3 +1,4 @@
+import { record,useProgress } from './progress'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AuthModal } from '../components/AuthModal'
 import { identify, resetIdentity, track } from './analytics'
@@ -37,7 +38,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading')
   const [user, setUser] = useState<User | null>(null)
   const [bookmarks, setBookmarks] = useState<Set<string>>(new Set())
-  const [solved, setSolved] = useState<Set<string>>(new Set())
+  const [accountSolved, setSolved] = useState<Set<string>>(new Set())
+  const {entries}=useProgress(null)
+  const solved=useMemo(()=>status==='anonymous'?new Set(Object.keys(entries).filter(id=>entries[id].solved)):accountSolved,[status,entries,accountSolved])
   const [modal, setModal] = useState<{ reason?: string; required?: boolean } | null>(null)
 
   const loadProgress = useCallback(async () => {
@@ -65,6 +68,10 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   const toggle = useCallback(
     (kind: Kind, id: string) => {
+      if(status==='anonymous'&&kind==='solved'){
+        record(null,id,solved.has(id)?'undo':'solved')
+        return
+      }
       if (status !== 'signed-in') {
         setModal({ reason: kind === 'bookmarks' ? 'Sign in to bookmark questions.' : 'Sign in to track what you have solved.' })
         return
@@ -80,9 +87,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         })
       apply(on)
       // Roll back the optimistic change if the server rejected it.
-      api(`/${kind}/${id}`, { method: 'PUT', body: { on } }).catch(() => apply(!on))
+      api(`/${kind}/${id}`, { method: 'PUT', body: { on } }).then(()=>{if(kind==='solved')record(user,id,on?'solved':'undo')}).catch(() => apply(!on))
     },
-    [status, bookmarks, solved],
+    [status, bookmarks, solved, user],
   )
 
   const value = useMemo<AccountCtx>(
