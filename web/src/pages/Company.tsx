@@ -1,7 +1,6 @@
 import { ArrowLeftIcon, ArrowUpRightIcon, BookmarkSimpleIcon, BriefcaseIcon, CheckCircleIcon, GraduationCapIcon, ListBulletsIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { AuthGate } from '../components/AuthGate'
 import { QuestionList, QuestionRow } from '../components/QuestionRow'
 import { Chip, CompanyLogo, EmptyState } from '../components/ui'
 import { useAccount } from '../lib/account'
@@ -15,11 +14,7 @@ export function CompanyPage() {
   const atlas = useAtlas()
   const company = atlas.companyBySlug.get(slug)
   if (!company) return <NotFound />
-  return (
-    <AuthGate title={`${company.name} interview questions`}>
-      <CompanyView company={company} />
-    </AuthGate>
-  )
+  return <CompanyView company={company} />
 }
 
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-')

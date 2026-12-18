@@ -321,13 +321,13 @@ const PISTON_LANG = new Map([
 ])
 const MAX_IN_FLIGHT = Number(process.env.RUNNER_CONCURRENCY ?? 4)
 let inFlight = 0
-app.post('/api/run', requireUser, async (req, res) => {
+app.post('/api/run', async (req, res) => {
   const language = String(req.body?.language ?? '')
   if (!PISTON_LANG.has(language)) return res.status(400).json({ error: 'Only C++ and Java run on the server. JavaScript and Python run in your browser.' })
   if (!PISTON_URL) {
     return res.status(503).json({ error: 'The C++/Java runner is not set up. Start it with `docker compose up -d piston` and set PISTON_URL (see README).' })
   }
-  if (!rateLimit(`run:${req.user.id}`, 30, 60_000)) return res.status(429).json({ error: 'Too many runs in a minute. Slow down a little.' })
+  if (!rateLimit(`run:${req.user?.id ?? req.ip}`, 30, 60_000)) return res.status(429).json({ error: 'Too many runs in a minute. Slow down a little.' })
   if (inFlight >= MAX_IN_FLIGHT) return res.status(503).json({ error: 'The runner is busy. Try again in a few seconds.' })
   const code = String(req.body?.code ?? '')
   const stdin = String(req.body?.stdin ?? '')

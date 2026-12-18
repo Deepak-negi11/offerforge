@@ -1,6 +1,7 @@
 import Editor from '@monaco-editor/react'
 import { ArrowCounterClockwiseIcon, CheckCircleIcon, CircleNotchIcon, PaperPlaneTiltIcon, PlayIcon, PlusIcon, TrashIcon, XCircleIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useAccount } from '../lib/account'
 import { api } from '../lib/api'
 import { generateInputs, LANGS, normOutput, runCode, sameOutput, sha256, STARTER, warmPython, type Lang, type RunResult } from '../lib/runner'
 import type { Problem } from '../lib/data'
@@ -58,8 +59,16 @@ export function CodePanel({ questionId, problem, onAccepted }: { questionId: str
     setStdin(problem.examples[0]?.input ?? '')
   }, [problem, savedTests])
 
+  // Guests can use the editor; only signed-in users have drafts saved to their account.
+  const { status } = useAccount()
+  const signedIn = status === 'signed-in'
+
   useEffect(() => {
     let alive = true
+    if (!signedIn) {
+      setLoaded(status !== 'loading')
+      return
+    }
     setLoaded(false)
     api<{ drafts: Draft[] }>(`/drafts/${questionId}`)
       .then(({ drafts }) => {
@@ -79,7 +88,7 @@ export function CodePanel({ questionId, problem, onAccepted }: { questionId: str
     return () => {
       alive = false
     }
-  }, [questionId])
+  }, [questionId, signedIn, status])
 
   useEffect(() => {
     if (lang === 'python') warmPython()
@@ -93,6 +102,7 @@ export function CodePanel({ questionId, problem, onAccepted }: { questionId: str
   const scheduleSave = useCallback(
     (language: Lang, nextCode: string, nextTests: Test[]) => {
       window.clearTimeout(saveTimer.current)
+      if (!signedIn) return
       setSaveState('saving')
       saveTimer.current = window.setTimeout(() => {
         api(`/drafts/${questionId}/${language}`, { method: 'PUT', body: { code: nextCode, tests: nextTests } })
@@ -100,7 +110,7 @@ export function CodePanel({ questionId, problem, onAccepted }: { questionId: str
           .catch(() => setSaveState('error'))
       }, 900)
     },
-    [questionId],
+    [questionId, signedIn],
   )
 
   const onCode = (v: string | undefined) => {

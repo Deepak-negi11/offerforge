@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useAccount } from '../lib/account'
 import { api } from '../lib/api'
 
 const GUIDES: Record<string, { title: string; points: string[] }> = {
@@ -28,8 +29,15 @@ export function NotesPanel({ questionId, category }: { questionId: string; categ
   const timer = useRef<number | undefined>(undefined)
   const guide = GUIDES[category] ?? GUIDES['CS Fundamentals']
 
+  const { status } = useAccount()
+  const signedIn = status === 'signed-in'
+
   useEffect(() => {
     let alive = true
+    if (!signedIn) {
+      if (status !== 'loading') setState('idle')
+      return
+    }
     api<{ drafts: { language: string; code: string }[] }>(`/drafts/${questionId}`)
       .then(({ drafts }) => alive && setText(drafts.find((d) => d.language === 'notes')?.code ?? ''))
       .catch(() => {})
@@ -37,12 +45,13 @@ export function NotesPanel({ questionId, category }: { questionId: string; categ
     return () => {
       alive = false
     }
-  }, [questionId])
+  }, [questionId, signedIn, status])
 
   const onChange = (v: string) => {
     setText(v)
-    setState('saving')
     window.clearTimeout(timer.current)
+    if (!signedIn) return
+    setState('saving')
     timer.current = window.setTimeout(() => {
       api(`/drafts/${questionId}/notes`, { method: 'PUT', body: { code: v, tests: [] } })
         .then(() => setState('saved'))

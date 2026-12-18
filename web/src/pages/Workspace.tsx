@@ -9,7 +9,6 @@ import {
 } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { AuthGate } from '../components/AuthGate'
 import { CodePanel } from '../components/CodePanel'
 import { NotesPanel } from '../components/NotesPanel'
 import { Markdown } from '../components/Markdown'
@@ -23,11 +22,7 @@ export function WorkspacePage() {
   const atlas = useAtlas()
   const q = atlas.questions.find((x) => x.id === id)
   if (!q) return <NotFound />
-  return (
-    <AuthGate title={`"${q.title}"`}>
-      <Workspace q={q} key={q.id} />
-    </AuthGate>
-  )
+  return <Workspace q={q} key={q.id} />
 }
 
 function Workspace({ q }: { q: Question }) {
