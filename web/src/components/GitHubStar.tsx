@@ -1,8 +1,7 @@
-import { StarIcon } from '@phosphor-icons/react'
+import { GithubLogoIcon, StarIcon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { GITHUB_REPO } from '../lib/config'
 
-const GH_MARK = 'url(https://cdn.simpleicons.org/github)'
 const CACHE_KEY = `atlas:stars:${GITHUB_REPO}`
 const fmt = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
 
@@ -53,8 +52,7 @@ export function GitHubStar({ className = 'inline-flex' }: { className?: string }
       }
     >
       <span className="grid h-full place-items-center pl-3 pr-2.5">
-        {/* Official GitHub mark from Simple Icons, drawn as a mask so it follows the text colour in both themes. */}
-        <span className="logo-mask size-5" style={{ maskImage: GH_MARK, WebkitMaskImage: GH_MARK }} aria-hidden />
+        <GithubLogoIcon size={21} weight="fill" aria-hidden />
       </span>
       <span className="h-5 w-px bg-line" aria-hidden />
       <span className="flex items-center gap-1.5 pl-2.5 pr-3.5">

@@ -36,13 +36,13 @@ export function QuestionRow({ q, showCompany = false, showRound = true }: RowPro
       {showCompany && <CompanyLogo company={company} size={30} />}
 
       <div className="min-w-0 flex-1">
-        <h3 className="text-[15px] font-semibold leading-snug text-fg">
+        <h3 className="text-[15px] [overflow-wrap:anywhere] font-semibold leading-snug text-fg">
           {/* The title link covers the whole row so the full card is clickable. */}
           <Link state={{back}} to={`/q/${q.id}`} className="outline-none after:absolute after:inset-0 after:content-[''] focus-visible:underline">
             {q.title}
           </Link>
         </h3>
-        {showSummary && <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted">{q.question}</p>}
+        {showSummary && <p className="mt-1 line-clamp-2 [overflow-wrap:anywhere] text-sm leading-relaxed text-muted">{q.question}</p>}
         <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
           {showCompany && <Meta label="Company" value={company.name} />}
           {showRound && <Meta label="Round" value={q.round} />}
@@ -100,9 +100,13 @@ function Meta({ label, value }: { label: string; value: string }) {
   )
 }
 
+// Keep expanded lists available for scroll restoration on Back.
+const expandedLists = new Map<string, number>()
+
 /** Renders a long list in pages so thousands of rows don't hit the DOM at once. */
 export function QuestionList({ questions, showCompany, showRound = true, pageSize = 40 }: { questions: Question[]; showCompany?: boolean; showRound?: boolean; pageSize?: number }) {
-  const [shown, setShown] = useState(pageSize)
+  const { key } = useLocation()
+  const [shown, setShown] = useState(() => expandedLists.get(key) ?? pageSize)
   const [prev, setPrev] = useState(questions)
   if (prev !== questions) {
     // filters changed: start from the first page again
@@ -119,7 +123,12 @@ export function QuestionList({ questions, showCompany, showRound = true, pageSiz
       {shown < questions.length && (
         <div className="mt-4 flex justify-center">
           <button
-            onClick={() => setShown((s) => s + pageSize * 2)}
+            onClick={() => {
+              const next = shown + pageSize * 2
+              expandedLists.set(key, next)
+              if (expandedLists.size > 50) expandedLists.delete(expandedLists.keys().next().value!)
+              setShown(next)
+            }}
             className="h-10 rounded-lg border border-line bg-surface px-4 text-sm font-medium text-fg transition-[border-color,transform] hover:border-line-strong active:scale-[0.98]"
           >
             Show more <span className="tabular-nums text-subtle">({questions.length - shown} left)</span>

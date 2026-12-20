@@ -2,7 +2,7 @@ import { ArrowLeftIcon, ArrowRightIcon } from '@phosphor-icons/react'
 import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { QuestionList } from '../components/QuestionRow'
-import { CompanyLogo, EmptyState, Segmented } from '../components/ui'
+import { CompanyLogo, EmptyState } from '../components/ui'
 import { EXPERIENCE, experienceOf, experienceParam, useAtlas, type Experience, type Question } from '../lib/data'
 
 const AREAS = [
@@ -68,7 +68,7 @@ export function TopicsPage() {
             role="tab"
             aria-selected={tab === t}
             onClick={() => setParams(t === 'browse' ? {} : { tab: t }, { replace: true, preventScrollReset:true })}
-            className={'-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ' + (tab === t ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg')}
+            className={'-mb-px border-b-2 px-2 sm:px-4 py-2.5 text-sm font-semibold transition-colors ' + (tab === t ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg')}
           >
             {label}
           </button>
@@ -81,12 +81,12 @@ export function TopicsPage() {
 
 function LevelPicker({ value, onChange, counts }: { value: Experience | ''; onChange: (v: Experience | '') => void; counts?: Map<Experience, number> }) {
   return (
-    <label className="flex items-center gap-2">
+    <label className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
       <span className="text-sm text-muted">Experience level</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value as Experience | '')}
-        className="h-9 rounded-lg border border-line bg-surface px-2 text-sm text-fg outline-none hover:border-line-strong focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25"
+        className="h-10 min-w-0 rounded-lg border border-line bg-surface px-2 text-sm text-fg outline-none hover:border-line-strong focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/25"
       >
         <option value="">All levels{counts ? ` (${[...counts.values()].reduce((a, b) => a + b, 0)})` : ''}</option>
         {EXPERIENCE.filter((e) => !counts || counts.get(e.value) || e.value === value).map((e) => (
@@ -136,14 +136,14 @@ function Browse() {
                     to={`/topics/${encodeURIComponent(s.topic)}${level ? `?level=${level}` : ''}`}
                     className="group flex h-full flex-col rounded-xl border border-line bg-surface p-4 transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-accent-line hover:shadow-panel"
                   >
-                    <div className="flex items-baseline justify-between gap-3">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <p className="font-semibold text-fg">{s.topic}</p>
                       <p className="shrink-0 text-sm text-muted">
                         <span className="tabular-nums text-fg">{s.total}</span> questions
                       </p>
                     </div>
                     <p className="mt-1 text-xs text-subtle">Asked at {s.companies.length} {s.companies.length === 1 ? 'company' : 'companies'}</p>
-                    <div className="mt-3 flex items-center gap-1.5">
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
                       <span className="text-xs text-subtle">Most at</span>
                       {s.companies.slice(0, 4).map(([slug, n]) => {
                         const c = atlas.companyBySlug.get(slug)!
@@ -219,10 +219,12 @@ function Compare() {
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
-        <div className="flex items-center gap-2">
+        <label className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
           <span className="text-sm text-muted">Question type</span>
-          <Segmented label="Question type" value={area} onChange={setArea} options={AREAS.filter((a) => a.id !== 'other').map((a) => ({ value: a.id, label: { dsa: 'DSA', ai: 'AI/ML', core: 'CS fundamentals', design: 'Backend and design' }[a.id as 'dsa'] }))} />
-        </div>
+          <select className="h-10 min-w-0 rounded-lg border border-line bg-surface px-2 text-sm text-fg" value={area} onChange={e => setArea(e.target.value as AreaId)}>
+            {AREAS.filter(a => a.id !== 'other').map(a => <option key={a.id} value={a.id}>{a.label}</option>)}
+          </select>
+        </label>
         <LevelPicker value={level} onChange={setLevel} />
       </div>
 
@@ -231,12 +233,12 @@ function Compare() {
           <EmptyState title="No data for this combination" body="Try another experience level or question type." />
         </div>
       ) : (
-        <div className="mt-5 overflow-x-auto rounded-xl border border-line bg-surface shadow-panel">
+        <div tabIndex={0} role="region" aria-label="Compare companies by topic" className="mt-5 overflow-x-auto rounded-xl border border-line bg-surface shadow-panel">
           <table className="w-full border-collapse text-sm">
             <caption className="sr-only">Number of reported questions per topic and company</caption>
             <thead>
               <tr className="border-b border-line">
-                <th scope="col" className="sticky left-0 z-10 min-w-48 bg-surface px-4 py-3 text-left align-bottom text-xs font-medium text-muted">
+                <th scope="col" className="sticky left-0 z-10 min-w-28 sm:min-w-48 bg-surface px-2 sm:px-4 py-3 text-left align-bottom text-xs font-medium text-muted">
                   Company <span className="font-normal text-subtle">(questions)</span>
                 </th>
                 {topics.map(([t]) => (
@@ -251,9 +253,9 @@ function Compare() {
             <tbody>
               {rows.map(({ c, cells, n }) => (
                 <tr key={c.slug} className="border-t border-line hover:bg-surface-2/60">
-                  <th scope="row" className="sticky left-0 z-10 bg-surface px-4 py-1.5 text-left font-normal">
-                    <Link to={`/company/${c.slug}`} className="flex items-center gap-2.5 whitespace-nowrap text-fg hover:text-accent-ink">
-                      <CompanyLogo company={c} size={24} />
+                  <th scope="row" className="sticky left-0 z-10 bg-surface px-2 sm:px-4 py-1.5 text-left font-normal">
+                    <Link to={`/company/${c.slug}`} className="flex max-w-28 flex-wrap items-center gap-1 text-xs sm:max-w-none sm:flex-nowrap sm:gap-2.5 sm:whitespace-nowrap sm:text-sm text-fg hover:text-accent-ink">
+                      <span className="hidden sm:block"><CompanyLogo company={c} size={24} /></span>
                       {c.name}
                       <span className="tabular-nums text-xs text-subtle">{n}</span>
                     </Link>
@@ -338,12 +340,12 @@ export function TopicPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-4">
-          <label className="flex items-center gap-2">
+          <label className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
             <span className="text-sm text-muted">Difficulty</span>
             <select
               value={difficulty}
               onChange={(e) => setParam('difficulty', e.target.value)}
-              className="h-9 rounded-lg border border-line bg-surface px-2 text-sm text-fg outline-none hover:border-line-strong focus-visible:border-accent"
+              className="h-10 min-w-0 rounded-lg border border-line bg-surface px-2 text-sm text-fg outline-none hover:border-line-strong focus-visible:border-accent"
             >
               <option value="">All</option>
               {(['Easy', 'Medium', 'Hard'] as const).map((d) => (
@@ -368,7 +370,7 @@ export function TopicPage() {
               return (
                 <li key={slug}>
                   <Link to={`/company/${slug}`} className="group flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-surface-2">
-                    <CompanyLogo company={c} size={24} />
+                    <span className="hidden sm:block"><CompanyLogo company={c} size={24} /></span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between text-sm text-fg">
                         <span className="truncate">{c.name}</span>

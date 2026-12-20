@@ -171,7 +171,7 @@ function CompanyView({ company }: { company: Company }) {
           <div
             role="radiogroup"
             aria-label="Experience level"
-            className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
+            className="flex flex-wrap gap-1.5"
           >
             {[
               { value: 'all', label: 'All levels', count: allTrackQs.length },
@@ -198,14 +198,21 @@ function CompanyView({ company }: { company: Company }) {
         <div className="min-w-0 space-y-8">
           {view === 'all' && !!top.length && (
             <section className="rounded-xl border border-line bg-surface p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold text-fg">
                 Top {top.length} at {company.name}
               </h2>
+              <button className="text-sm font-semibold text-accent-ink hover:underline" onClick={() => {
+                const panel = document.getElementById('company-questions')
+                panel?.focus({ preventScroll: true })
+                panel?.scrollIntoView()
+              }}>Jump to questions ↓</button>
+              </div>
               <p className="mt-1 text-sm text-muted">One per pattern where known. Ranked by distinct sources, known patterns and verification.</p>
               <ol className="mt-3 divide-y divide-line">
                 {top.map(({ q, reports }, i) => (
                   <li key={q.id}>
-                    <Link className="flex items-center gap-3 py-3 text-sm text-fg hover:text-accent-ink" to={'/q/' + q.id}>
+                    <Link className="flex items-center gap-3 py-3 text-sm text-fg hover:text-accent-ink" state={{ back: company.name }} to={'/q/' + q.id}>
                       <span className="text-subtle">{i + 1}</span>
                       <span className="flex-1 font-semibold">
                         {q.title}
@@ -234,7 +241,7 @@ function CompanyView({ company }: { company: Company }) {
                         <li key={round}>
                           <b>{round}</b>
                           {items.map((q) => (
-                            <Link className="mt-1 block text-accent-ink hover:underline" key={q.id} to={'/q/' + q.id}>
+                            <Link className="mt-1 block text-accent-ink hover:underline" key={q.id} state={{ back: company.name }} to={'/q/' + q.id}>
                               {q.title}
                             </Link>
                           ))}
@@ -292,13 +299,13 @@ function CompanyView({ company }: { company: Company }) {
             </section>
           )}
 
-          <div className="space-y-3">
+          <div id="company-questions" tabIndex={-1} className="space-y-3">
             <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center">
               <div role="tablist" aria-label="Show" className="grid shrink-0 grid-cols-3 rounded-lg border border-line bg-surface-2 p-0.5 md:inline-flex">
                 {(
                   [
                     ['all', ListBulletsIcon, 'All questions', trackQs.length],
-                    ['bookmarked', BookmarkSimpleIcon, 'Bookmarked', nSaved],
+                    ['bookmarked', BookmarkSimpleIcon, 'Saved', nSaved],
                     ['solved', CheckCircleIcon, 'Solved', nSolved],
                   ] as const
                 ).map(([v, I, label, n]) => (
@@ -312,7 +319,7 @@ function CompanyView({ company }: { company: Company }) {
                       (view === v ? 'bg-surface text-fg shadow-panel' : 'text-muted hover:text-fg')
                     }
                   >
-                    <I size={15} weight={view === v ? 'fill' : 'regular'} />
+                    <I className="hidden sm:block" size={15} weight={view === v ? 'fill' : 'regular'} />
                     {v === 'all' ? (
                       <>
                         <span className="sm:hidden">All</span>
@@ -365,7 +372,7 @@ function CompanyView({ company }: { company: Company }) {
                 </select>
               </label>
             </div>
-            <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Question type">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Question type">
               <span className="mr-1 self-center whitespace-nowrap text-xs font-medium text-subtle">Type</span>
               {[['', trackQs.length] as [string, number], ...categories].map(([c, n]) => (
                 <button

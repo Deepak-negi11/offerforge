@@ -1,4 +1,4 @@
-import { HashIcon, MagnifyingGlassIcon, QuestionIcon } from '@phosphor-icons/react'
+import { HashIcon, MagnifyingGlassIcon, QuestionIcon, XIcon } from '@phosphor-icons/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { matchesText, useAtlasState } from '../lib/data'
@@ -11,14 +11,18 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const nav = useNavigate()
   const [q, setQ] = useState('')
   const [active, setActive] = useState(0)
+  const dialogRef = useRef<HTMLDialogElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
 
   useEffect(() => {
+    const dialog = dialogRef.current!
+    dialog.showModal()
     inputRef.current?.focus()
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
+      dialog.close()
       document.body.style.overflow = prev
     }
   }, [])
@@ -30,7 +34,14 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     const companies = a.companies
       .filter((c) => !needle || c.name.toLowerCase().includes(needle))
       .slice(0, needle ? 6 : 8)
-      .map<Item>((c) => ({ key: 'c' + c.slug, kind: 'company', label: c.name, hint: `${c.counts.total} questions`, to: `/company/${c.slug}`, slug: c.slug }))
+      .map<Item>((c) => ({
+        key: 'c' + c.slug,
+        kind: 'company',
+        label: c.name,
+        hint: `${c.counts.total} questions`,
+        to: `/company/${c.slug}`,
+        slug: c.slug,
+      }))
     if (!needle) return companies
     const topics = a.topics
       .filter(([t]) => t.toLowerCase().includes(needle))
@@ -40,13 +51,24 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       .filter((x) => x.kind === 'question' && matchesText(x, a.companyBySlug.get(x.company)!.name, needle))
       .sort((x, y) => y.reports - x.reports)
       .slice(0, 8)
-      .map<Item>((x) => ({ key: 'q' + x.id, kind: 'question', label: x.title, hint: `${a.companyBySlug.get(x.company)!.name} / ${x.round} / ${x.category}`, to: `/q/${x.id}` }))
+      .map<Item>((x) => ({
+        key: 'q' + x.id,
+        kind: 'question',
+        label: x.title,
+        hint: `${a.companyBySlug.get(x.company)!.name} / ${x.round} / ${x.category}`,
+        to: `/q/${x.id}`,
+      }))
     const all = [...companies, ...topics, ...questions]
-    all.push({ key: 'all', kind: 'question', label: `Search all questions for “${q.trim()}”`, hint: 'Question bank', to: `/questions?q=${encodeURIComponent(q.trim())}` })
+    all.push({
+      key: 'all',
+      kind: 'question',
+      label: `Search all questions for “${q.trim()}”`,
+      hint: 'Question bank',
+      to: `/questions?q=${encodeURIComponent(q.trim())}`,
+    })
     return all
   }, [state, q])
 
-  useEffect(() => setActive(0), [q])
   useEffect(() => {
     listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [active])
@@ -58,11 +80,14 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-bg/70 px-4 pt-[12vh] backdrop-blur-sm" onMouseDown={onClose}>
+    <dialog
+      ref={dialogRef}
+      aria-label="Search"
+      onCancel={onClose}
+      onMouseDown={onClose}
+      className="mx-auto mt-[10dvh] w-[calc(100%-2rem)] max-w-xl rounded-xl bg-transparent p-0 text-fg backdrop:bg-black/55 backdrop:backdrop-blur-sm"
+    >
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Search"
         onMouseDown={(e) => e.stopPropagation()}
         className="expand w-full max-w-xl overflow-hidden rounded-xl border border-line bg-surface shadow-panel"
       >
@@ -71,10 +96,13 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           <input
             ref={inputRef}
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setQ(e.target.value)
+              setActive(0)
+              listRef.current?.scrollTo(0, 0)
+            }}
             onKeyDown={(e) => {
-              if (e.key === 'Escape') onClose()
-              else if (e.key === 'ArrowDown') {
+              if (e.key === 'ArrowDown') {
                 e.preventDefault()
                 setActive((i) => Math.min(i + 1, items.length - 1))
               } else if (e.key === 'ArrowUp') {
@@ -82,7 +110,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
                 setActive((i) => Math.max(i - 1, 0))
               } else if (e.key === 'Enter') go(items[active])
             }}
-            placeholder="Search companies, topics, or questions…"
+            placeholder="Companies, topics, questions…"
             name="search"
             autoComplete="off"
             spellCheck={false}
@@ -91,11 +119,19 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             aria-expanded="true"
             aria-controls="palette-list"
             aria-activedescendant={items[active] ? `pi-${active}` : undefined}
-            className="h-14 flex-1 bg-transparent text-[15px] text-fg outline-none placeholder:text-subtle focus-visible:outline-none"
+            className="h-14 min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-subtle focus-visible:outline-none"
           />
-          <kbd className="rounded border border-line bg-surface-2 px-1.5 tabular-nums text-[11px] text-subtle">Esc</kbd>
+          <button
+            type="button"
+            aria-label="Close search"
+            onClick={onClose}
+            className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface-2"
+          >
+            <XIcon size={18} className="sm:hidden" />
+            <kbd className="hidden sm:block rounded border border-line bg-surface-2 px-1.5 tabular-nums text-[11px] text-subtle">Esc</kbd>
+          </button>
         </div>
-        <ul id="palette-list" ref={listRef} role="listbox" className="max-h-[56vh] overflow-y-auto overscroll-contain p-2">
+        <ul id="palette-list" ref={listRef} role="listbox" className="max-h-[min(60dvh,28rem)] overflow-y-auto overscroll-contain p-2">
           {state.status !== 'ready' && <li className="px-3 py-6 text-center text-sm text-subtle">Loading dataset…</li>}
           {state.status === 'ready' && items.length === 0 && <li className="px-3 py-6 text-center text-sm text-subtle">No matches.</li>}
           {items.map((it, i) => (
@@ -124,6 +160,6 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
           ))}
         </ul>
       </div>
-    </div>
+    </dialog>
   )
 }
