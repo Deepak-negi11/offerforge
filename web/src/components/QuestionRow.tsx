@@ -1,6 +1,6 @@
 import { ArrowRightIcon, BookmarkSimpleIcon, CheckCircleIcon, CircleIcon, SealCheckIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useAtlas, type Question } from '../lib/data'
 import { useAccount } from '../lib/account'
 import { CompanyLogo, Difficulty } from './ui'
@@ -13,6 +13,8 @@ interface RowProps {
 
 export function QuestionRow({ q, showCompany = false, showRound = true }: RowProps) {
   const atlas = useAtlas()
+  const loc=useLocation()
+  const back=loc.pathname.startsWith('/company/')?atlas.companyBySlug.get(q.company)?.name:loc.pathname.startsWith('/topics/')?'Topic':'Question bank'
   const { bookmarks, solved, toggle } = useAccount()
   const isSolved = solved.has(q.id)
   const isSaved = bookmarks.has(q.id)
@@ -36,7 +38,7 @@ export function QuestionRow({ q, showCompany = false, showRound = true }: RowPro
       <div className="min-w-0 flex-1">
         <h3 className="text-[15px] font-semibold leading-snug text-fg">
           {/* The title link covers the whole row so the full card is clickable. */}
-          <Link to={`/q/${q.id}`} className="outline-none after:absolute after:inset-0 after:content-[''] focus-visible:underline">
+          <Link state={{back}} to={`/q/${q.id}`} className="outline-none after:absolute after:inset-0 after:content-[''] focus-visible:underline">
             {q.title}
           </Link>
         </h3>
@@ -77,7 +79,7 @@ export function QuestionRow({ q, showCompany = false, showRound = true }: RowPro
           <BookmarkSimpleIcon size={18} weight={isSaved ? 'fill' : 'regular'} />
         </button>
         <Link
-          to={`/q/${q.id}`}
+          state={{back}} to={`/q/${q.id}`}
           tabIndex={-1}
           aria-hidden
           className="hidden h-8 items-center gap-1 rounded-lg border border-line px-3 text-sm font-medium text-fg transition-[background-color,border-color] group-hover:border-accent group-hover:bg-accent group-hover:text-accent-fg sm:flex"

@@ -2,7 +2,7 @@ import { pattern } from '../lib/plan'
 import { groupKey } from '../lib/importance'
 import { ArrowRightIcon, ArrowSquareOutIcon, BookmarkSimpleIcon, CaretRightIcon, CheckCircleIcon, CodeIcon, NotePencilIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation,useNavigate,useParams, useSearchParams } from 'react-router-dom'
 import { Practice, Solutions } from '../components/Practice'
 import { CodePanel } from '../components/CodePanel'
 import { NotesPanel } from '../components/NotesPanel'
@@ -168,6 +168,8 @@ function QuestionDetail({ q, problem }: { q: Question; problem: Problem | null }
   const detail = useDetail(q)
   const similar = similarQuestions(atlas, q)
   const [params] = useSearchParams()
+  const navigate=useNavigate()
+  const origin=useLocation().state?.back
   const studying = params.get('from') === 'important'
   const { area } = useStudy(params, studying)
   const back = new URLSearchParams(params)
@@ -180,6 +182,7 @@ function QuestionDetail({ q, problem }: { q: Question; problem: Problem | null }
 
   return (
     <div className="mx-auto max-w-2xl px-5 py-6 lg:px-8">
+      {typeof origin==='string'&&<button className="mb-3 text-sm font-semibold text-accent-ink hover:underline" onClick={()=>navigate(-1)}>← {origin}</button>}
       {params.get('from') === 'plan' && (
         <Link className="mb-3 inline-block text-sm font-semibold text-accent-ink" to={'/plan?view=' + encodeURIComponent(params.get('view') ?? '')}>
           ← My study plan

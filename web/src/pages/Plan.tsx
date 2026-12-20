@@ -192,7 +192,7 @@ export function Plan() {
         <span>
           <b className="text-fg">{weekly}</b> solved in 7 days
         </span>
-        <button className="font-semibold text-accent-ink" onClick={() => setParams({ view: modes[3] })}>
+        <button className="font-semibold text-accent-ink" onClick={() => setParams({ view: modes[3] },{preventScrollReset:true})}>
           {due.length} due for revision
         </button>
         <Link to="/mock" className="font-semibold text-accent-ink sm:ml-auto">
@@ -209,7 +209,7 @@ export function Plan() {
             aria-label={m}
             aria-pressed={mode === m}
             className={'border-b-2 py-3 text-sm font-semibold ' + (mode === m ? 'border-accent text-accent-ink' : 'border-transparent text-muted')}
-            onClick={() => setParams({ view: m })}
+            onClick={() => setParams({ view: m },{preventScrollReset:true})}
           >
             <span className="sm:hidden">{m === modes[2] ? 'Tomorrow' : m}</span>
             <span className="hidden sm:inline">{m}</span>

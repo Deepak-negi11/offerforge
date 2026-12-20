@@ -1,6 +1,6 @@
-import { HeartIcon, ListIcon, MagnifyingGlassIcon, MoonIcon, SignOutIcon, SunIcon, XIcon } from '@phosphor-icons/react'
+import { ArrowUpIcon, HeartIcon, ListIcon, MagnifyingGlassIcon, MoonIcon, SignOutIcon, SunIcon, XIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router-dom'
 import { AccountProvider, useAccount } from '../lib/account'
 import { getTheme, setTheme } from '../lib/theme'
 import { CommandPalette } from './CommandPalette'
@@ -28,33 +28,42 @@ export function Layout() {
 function Shell() {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const menuButton = useRef<HTMLButtonElement>(null)
+  const [scrolled,setScrolled]=useState(false)
   const loc = useLocation()
   const fullBleed = loc.pathname.startsWith('/q/')
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if(e.key==='Escape' && menuOpen){setMenuOpen(false);menuButton.current?.focus()}
+      if(document.querySelector('dialog[open]'))return
       const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName))
       if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) {
         e.preventDefault()
+        setMenuOpen(false)
         setPaletteOpen(true)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [menuOpen])
 
-  useEffect(() => {
-    setMenuOpen(false)
-    window.scrollTo({ top: 0 })
-  }, [loc.pathname])
+  useEffect(()=>{
+    const onScroll=()=>setScrolled(window.scrollY>650)
+    onScroll()
+    window.addEventListener('scroll',onScroll,{passive:true})
+    return ()=>window.removeEventListener('scroll',onScroll)
+  },[])
+  useEffect(()=>{setMenuOpen(false)},[loc.key])
 
   return (
     <div className="min-h-[100dvh]">
+      <ScrollRestoration/>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2">
         Skip to content
       </a>
-      <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur-xl">
-        <div className={'mx-auto flex h-[var(--header-h)] items-center gap-3 px-4 sm:gap-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] ' + (fullBleed ? '' : 'max-w-7xl')}>
+      <header className="sticky top-0 z-30 border-b border-line bg-bg">
+        <div className={'mx-auto flex h-[var(--header-h)] items-center gap-3 px-4 sm:gap-4 sm:px-6 lg:justify-between ' + (fullBleed ? '' : 'max-w-7xl')}>
           <Link to="/" className="group flex shrink-0 items-center gap-2.5 text-fg sm:gap-3" aria-label="OfferForge home">
             <span className="transition-transform duration-300 group-hover:-rotate-6">
               <LogoMark size={34} />
@@ -63,22 +72,22 @@ function Shell() {
               Offer<span className="text-accent-ink">Forge</span>
             </span>
           </Link>
-          <nav aria-label="Primary" className="hidden items-center gap-0.5 rounded-full border border-line bg-surface-2/70 p-1 lg:flex">
+          <nav aria-label="Primary" className="hidden h-full items-stretch gap-4 lg:flex xl:gap-6">
             {NAV.map((n) => (
               <NavLink
                 key={n.to}
                 to={n.to}
                 end={n.end}
                 className={({ isActive }) =>
-                  'whitespace-nowrap rounded-full px-2.5 py-2 text-sm font-medium transition-[color,background-color,box-shadow] ' +
-                  (isActive ? 'bg-surface text-fg shadow-panel ring-1 ring-line' : 'text-muted hover:text-fg')
+                  'inline-flex items-center whitespace-nowrap border-b-2 pt-0.5 text-sm font-semibold transition-colors ' +
+                  (isActive || (n.to==='/'&&loc.pathname.startsWith('/company/')) || (n.to==='/questions'&&fullBleed) ? 'border-accent text-accent-ink' : 'border-transparent text-muted hover:text-fg')
                 }
               >
                 {n.label}
               </NavLink>
             ))}
           </nav>
-          <div className="ml-auto flex items-center gap-1.5 sm:gap-2 lg:justify-self-end">
+          <div className="ml-auto flex items-center gap-1.5 sm:gap-2 lg:ml-0">
             <button
               onClick={() => setPaletteOpen(true)}
               aria-label="Search"
@@ -88,11 +97,12 @@ function Shell() {
               <span className="hidden flex-1 text-left xl:inline">Search…</span>
               <kbd className="hidden rounded border border-line bg-surface-2 px-1.5 text-[11px] xl:inline">⌘K</kbd>
             </button>
-            <GitHubStar className="hidden 2xl:inline-flex" />
+
             <ThemeToggle />
             <AccountButton />
             <button
               className="grid size-10 place-items-center rounded-lg border border-line bg-surface text-fg lg:hidden"
+              ref={menuButton} aria-controls="mobile-nav"
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((o) => !o)}
@@ -102,7 +112,9 @@ function Shell() {
           </div>
         </div>
         {menuOpen && (
-          <nav aria-label="Mobile" className="expand border-t border-line px-4 py-2 lg:hidden">
+          <>
+          <div aria-hidden className="fixed inset-x-0 bottom-0 top-[var(--header-h)] bg-black/45 lg:hidden" onClick={()=>setMenuOpen(false)}/>
+          <nav id="mobile-nav" aria-label="Mobile" className="expand absolute inset-x-0 top-full max-h-[calc(100dvh-var(--header-h))] overflow-y-auto border-y border-line bg-surface px-4 py-2 lg:hidden">
             <button
               onClick={() => {
                 setMenuOpen(false)
@@ -122,13 +134,14 @@ function Shell() {
                 {n.label}
               </NavLink>
             ))}
-          </nav>
+          </nav></>
         )}
       </header>
-      <main id="main" className={fullBleed ? '' : 'mx-auto max-w-7xl px-4 pb-24 sm:px-6'}>
+      <main id="main" tabIndex={-1} className={fullBleed ? '' : 'mx-auto max-w-7xl px-4 pb-12 sm:px-6'}>
         <Outlet />
       </main>
       {!fullBleed && <Footer />}
+      {!fullBleed&&scrolled&&!menuOpen&&<button className="fixed bottom-5 right-5 z-20 grid size-11 place-items-center rounded-full border border-line-strong bg-surface text-fg shadow-panel hover:text-accent-ink" aria-label="Back to top" onClick={()=>{window.scrollTo(0,0);document.getElementById('main')?.focus({preventScroll:true})}}><ArrowUpIcon size={19}/></button>}
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
     </div>
   )
@@ -216,7 +229,7 @@ function ThemeToggle() {
 function Footer() {
   return (
     <footer className="border-t border-line">
-      <div className="mx-auto flex max-w-7xl flex-col items-center gap-4 px-4 py-8 sm:px-6">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-4 px-4 py-5 sm:justify-between sm:px-6">
         <GitHubStar />
         <p className="flex items-center gap-1.5 text-sm text-muted">
           Developed with

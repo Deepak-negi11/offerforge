@@ -8,8 +8,8 @@ import {
   ListBulletsIcon,
   MagnifyingGlassIcon,
 } from '@phosphor-icons/react'
-import { useMemo, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useMemo } from 'react'
+import { Link, useLocation,useNavigate,useParams, useSearchParams } from 'react-router-dom'
 import { QuestionList, QuestionRow } from '../components/QuestionRow'
 import { Chip, CompanyLogo, EmptyState } from '../components/ui'
 import { useAccount } from '../lib/account'
@@ -42,7 +42,10 @@ function CompanyView({ company }: { company: Company }) {
   const exp = params.get('exp') ?? 'all' // experience level; 'none' = level not stated
   const difficulty = params.get('difficulty') ?? ''
   const sort = params.get('sort') === 'reports' ? 'reports' : 'newest'
-  const [text, setText] = useState('')
+  const loc=useLocation()
+  const navigate=useNavigate()
+  const text=params.get('q')??''
+  const setText=(q:string)=>set({q})
 
   const set = (patch: Record<string, string>) => {
     const next = new URLSearchParams(params)
@@ -50,7 +53,7 @@ function CompanyView({ company }: { company: Company }) {
       if (v) next.set(k, v)
       else next.delete(k)
     }
-    setParams(next, { replace: true })
+    setParams(next, { replace: true, preventScrollReset:true,state:loc.state })
   }
 
   const trackAll = useMemo(() => all.filter((q) => q.track === track), [all, track])
@@ -108,7 +111,7 @@ function CompanyView({ company }: { company: Company }) {
 
   return (
     <div className="pt-8">
-      <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg">
+      <Link to="/" onClick={e=>{if(loc.state?.directory&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();navigate(-1)}}} className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg">
         <ArrowLeftIcon size={14} /> All companies
       </Link>
 

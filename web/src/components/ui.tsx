@@ -1,31 +1,18 @@
+import marks from '../lib/marks.json'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { Company, Question } from '../lib/data'
 
-export function CompanyLogo({ company, size = 40 }: { company: Pick<Company, 'name' | 'logo'>; size?: number }) {
-  const box = { width: size, height: size }
-  if (company.logo) {
-    const url = `url(https://cdn.simpleicons.org/${company.logo})`
-    return (
-      <span className="grid shrink-0 place-items-center rounded-lg border border-line bg-surface-2 text-fg" style={box}>
-        <span className="logo-mask" style={{ width: size * 0.5, height: size * 0.5, maskImage: url, WebkitMaskImage: url }} role="img" aria-label={`${company.name} logo`} />
-      </span>
-    )
-  }
-  const initials = company.name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join('')
-  return (
-    <span
-      className="grid shrink-0 place-items-center rounded-lg border border-line bg-surface-2 font-semibold tracking-[-0.015em] text-fg"
-      style={{ ...box, fontSize: size * (initials.length > 1 ? 0.34 : 0.42) }}
-      aria-hidden
-    >
-      {initials}
-    </span>
-  )
+const available = new Set(marks)
+const tones=['#2361ac','#1a7061','#7442af','#ab432e','#9b3e75','#305880']
+export function CompanyLogo({company,size=40}:{company:Pick<Company,'name'|'slug'>;size?:number}){
+ const box={width:size,height:size,borderRadius:Math.round(size*0.26)}
+ if(available.has(company.slug))return <span aria-hidden className="grid shrink-0 place-items-center bg-white ring-1 ring-black/5" style={box}>
+   <img src={import.meta.env.BASE_URL+'marks/'+company.slug+'.svg'} alt="" className="size-[66%] object-contain"/>
+ </span>
+ const letters=company.name.split(/[ .]+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()
+ const tone=tones[Array.from(company.slug).reduce((n,c)=>n+c.charCodeAt(0),0)%tones.length]
+ return <span aria-hidden className="grid shrink-0 place-items-center font-bold text-white" style={{...box,background:tone,fontSize:size*(letters.length>1?0.34:0.42)}}>{letters}</span>
 }
 
 export function Chip({ children, tone = 'default', to }: { children: ReactNode; tone?: 'default' | 'accent'; to?: string }) {

@@ -26,7 +26,7 @@ export function QuestionsPage() {
     if (k === 'level') next.delete('track')
     if (v) next.set(k, v)
     else next.delete(k)
-    setParams(next, { replace: true })
+    setParams(next, { replace: true, preventScrollReset:true })
   }
 
   // Each facet's counts reflect every other active filter, so options never lead to zero results.
@@ -95,7 +95,7 @@ export function QuestionsPage() {
   const diffFacet = facet('difficulty', (q) => q.difficulty)
 
   const active = KEYS.filter((k) => f[k])
-  const clearAll = () => setParams(text ? new URLSearchParams({ q: text }) : new URLSearchParams(), { replace: true })
+  const clearAll = () => setParams(text ? new URLSearchParams({ q: text }) : new URLSearchParams(), { replace: true, preventScrollReset:true })
 
   const filters = (
     <div className="grid gap-4">
@@ -259,7 +259,7 @@ export function QuestionsPage() {
               action={
                 (active.length > 0 || text) && (
                   <button
-                    onClick={() => setParams(new URLSearchParams(), { replace: true })}
+                    onClick={() => setParams(new URLSearchParams(), { replace: true, preventScrollReset:true })}
                     className="h-9 rounded-lg border border-line bg-surface px-3 text-sm font-medium text-fg"
                   >
                     Reset everything

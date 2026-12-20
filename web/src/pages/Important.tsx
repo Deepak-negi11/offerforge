@@ -28,7 +28,7 @@ export function ImportantPage() {
     if (k === 'level') next.delete('track')
     if (v) next.set(k, v)
     else next.delete(k)
-    setParams(next, { replace: true })
+    setParams(next, { replace: true, preventScrollReset:true })
   }
   const remaining = area.groups.filter((g) => !completed(g, solved))
   const next = remaining[0]

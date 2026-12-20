@@ -67,7 +67,7 @@ export function TopicsPage() {
             key={t}
             role="tab"
             aria-selected={tab === t}
-            onClick={() => setParams(t === 'browse' ? {} : { tab: t }, { replace: true })}
+            onClick={() => setParams(t === 'browse' ? {} : { tab: t }, { replace: true, preventScrollReset:true })}
             className={'-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ' + (tab === t ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg')}
           >
             {label}
@@ -109,7 +109,7 @@ function useLevelParam() {
     next.delete('track')
     if (v) next.set('level', v)
     else next.delete('level')
-    setParams(next, { replace: true })
+    setParams(next, { replace: true, preventScrollReset:true })
   }
   return [level, setLevel] as const
 }
@@ -301,7 +301,7 @@ export function TopicPage() {
     const next = new URLSearchParams(params)
     if (v) next.set(k, v)
     else next.delete(k)
-    setParams(next, { replace: true })
+    setParams(next, { replace: true, preventScrollReset:true })
   }
   const all = useMemo(() => atlas.questions.filter((q) => q.kind === 'question' && q.topics.includes(topic)), [atlas, topic])
   const inTrack = useMemo(() => all.filter((q) => !level || experienceOf(q) === level), [all, level])
